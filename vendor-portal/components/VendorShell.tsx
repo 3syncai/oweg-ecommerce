@@ -9,7 +9,7 @@ import {
   ShoppingBag, Tag, LayoutDashboard, Boxes, ChevronDown,
   Ellipsis, WalletCards, RotateCcw, X, MessageSquare,
   ChartNoAxesCombined, FileText, UsersRound, Menu,
-  Settings2, LogOut, ArrowUpRight,
+  Settings2, LogOut, ArrowUpRight, Bell,
 } from "lucide-react"
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -115,6 +115,13 @@ const navItems = [
     description: "",
     path: "/messages",
     icon: MessageSquare,
+    type: "normal",
+  },
+  {
+    label: "Notifications",
+    description: "",
+    path: "/notifications",
+    icon: Bell,
     type: "normal",
   },
 ]
@@ -343,7 +350,7 @@ const VendorShellInner = ({ children }: PropsWithChildren) => {
   const groups = [
     { label: "Overview", paths: ["/dashboard"] },
     { label: "Catalogue", paths: ["/products", "/inventory"] },
-    { label: "Operations", paths: ["/orders", "/customers", "/returns", "/messages"] },
+    { label: "Operations", paths: ["/orders", "/customers", "/returns", "/messages", "/notifications"] },
     { label: "Finance", paths: ["/payout", "/commission-invoices", "/claims"] },
   ]
   const currentPage = pathname === "/profile" ? "Profile & store"

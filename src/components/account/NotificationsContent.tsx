@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthProvider";
 import AccountLoginPrompt from "@/components/account/AccountLoginPrompt";
 import BrowserPushPreferences from "./BrowserPushPreferences";
 import NativePushPreferences from "./NativePushPreferences";
+import NotificationCategoryPreferences from "./NotificationCategoryPreferences";
 import { isNativeApp } from "@/lib/native-app";
 
 export default function NotificationsContent({ embedded = false }: { embedded?: boolean }) {
@@ -33,6 +34,7 @@ export default function NotificationsContent({ embedded = false }: { embedded?: 
       ) : (
         <BrowserPushPreferences key={customer.id} />
       )}
+      <NotificationCategoryPreferences key={`prefs-${customer.id}`} />
     </div>
   );
 }

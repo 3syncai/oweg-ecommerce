@@ -49,6 +49,7 @@ import {
   notifyWishlistSuccess,
 } from '@/lib/notifications'
 import { useAuth } from '@/contexts/AuthProvider'
+import ProductAlerts from '@/components/product/ProductAlerts'
 import { useDeliveryLocation } from '@/contexts/DeliveryLocationProvider'
 import { useAddToCart } from '@/hooks/useCartMutations'
 import HealthCareAgeGate from '@/components/modules/HealthCareAgeGate'
@@ -1374,6 +1375,7 @@ export default function ProductDetailPage({ productId, initialProduct }: Product
                       <SellerOffers offers={visibleSellerOffers} selectedVariantId={purchaseVariantId}
                         onSelect={id => { setSelectedSellerVariantId(id); setQuantity(1) }} formatPrice={value => inr.format(value)} />
                     )}
+                    {!selectionRequired && <ProductAlerts variantId={purchaseVariantId} inStock={Boolean(sellerHasStock ?? hasStock)} />}
                   </>}
                 />
 

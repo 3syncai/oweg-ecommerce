@@ -57,3 +57,17 @@
 .pagination button:disabled { opacity: .45; }
 .skeleton { height: 124px; border-radius: 18px; background: #edf2ec; }
 .inbox a:focus-visible, .inbox button:focus-visible { outline: 2px solid #236044; outline-offset: 3px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button.settings { cursor: pointer; }
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab, .tabActive { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid #d9e4dd; border-radius: 999px; background: white; font-size: .8125rem; font-weight: 650; color: #31483e; }
+.tabActive { border-color: #155344; background: #155344; color: white; }
+.messageUnread { position: relative; min-width: 0; padding: clamp(16px, 4vw, 24px); border: 1px solid #bcd6c3; border-left: 4px solid #155344; border-radius: 18px; background: #f6fbf6; overflow-wrap: anywhere; }
+.message { position: relative; }
+.messageLink { display: block; color: inherit; padding-right: 28px; }
+.messageUnread h2 { margin: 10px 0 4px; font-size: 1.125rem; font-weight: 750; }
+.messageUnread p { color: #486056; font-size: .875rem; line-height: 1.55; }
+.dismiss { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: #6b8076; }
+.dismiss:hover { background: #edf2ec; }

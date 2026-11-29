@@ -263,7 +263,9 @@ html:has(.mobileShopDrawer[open]) { overflow: hidden; }
   }
 
   .mobileHomeHeader[data-mobile-home="true"][data-scroll-hidden="true"] {
-    transform: translateY(-100%);
+    /* Slide up, but leave the safe-area strip (notch / Dynamic Island / status bar)
+       painted in the header colour so page content never shows behind the clock. */
+    transform: translateY(calc(-100% + max(env(safe-area-inset-top, 0px), var(--oweg-sat, 0px))));
     box-shadow: none;
     pointer-events: none;
   }

@@ -53,8 +53,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     const saved = await getSharedDbPool().query(
       `INSERT INTO oweg_push_subscription(id,customer_id,endpoint,p256dh,auth,provider,platform,installed_app)
        VALUES($1,$2,$3,NULL,NULL,'fcm',$4,true)
-       ON CONFLICT(endpoint) DO UPDATE SET active=true,provider='fcm',platform=EXCLUDED.platform,installed_app=true,updated_at=now()
-       WHERE oweg_push_subscription.customer_id=EXCLUDED.customer_id RETURNING id`,
+       ON CONFLICT(endpoint) DO UPDATE SET customer_id=EXCLUDED.customer_id,active=true,provider='fcm',platform=EXCLUDED.platform,installed_app=true,updated_at=now()
+       RETURNING id`,
       [randomUUID(), customer, endpoint, parsed.data.platform]
     )
     if (!saved.rowCount) {
@@ -73,8 +73,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const saved = await getSharedDbPool().query(
     `INSERT INTO oweg_push_subscription(id,customer_id,endpoint,p256dh,auth,provider,platform,installed_app)
      VALUES($1,$2,$3,$4,$5,'web_push','web',true)
-     ON CONFLICT(endpoint) DO UPDATE SET active=true,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth,provider='web_push',platform='web',installed_app=true,updated_at=now()
-     WHERE oweg_push_subscription.customer_id=EXCLUDED.customer_id RETURNING id`,
+     ON CONFLICT(endpoint) DO UPDATE SET customer_id=EXCLUDED.customer_id,active=true,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth,provider='web_push',platform='web',installed_app=true,updated_at=now()
+     RETURNING id`,
     [randomUUID(), customer, s.endpoint, s.keys.p256dh, s.keys.auth]
   )
   if (!saved.rowCount) {

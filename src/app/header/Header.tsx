@@ -42,6 +42,7 @@ import { toast } from "sonner";
 import AccountDropdown from "@/components/modules/AccountDropdown";
 import GuestAccountDropdown from "@/components/modules/GuestAccountDropdown";
 import LogoutConfirmModal from "@/components/account/LogoutConfirmModal";
+import NotificationBell from "@/components/account/NotificationBell";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import PincodeModal from "@/components/PincodeModal";
 import SavedDeliveryAddresses from "./SavedDeliveryAddresses";
@@ -1730,13 +1731,7 @@ const Header: React.FC = () => {
                     </Link>
                   </div>
                   <div className="flex justify-end">
-                    <Link
-                      href="/notifications"
-                      className={`oweg-tap ${navStyles.mobileHeaderAction}`}
-                      aria-label="Notifications"
-                    >
-                      <Bell className="w-6 h-6" />
-                    </Link>
+                    <NotificationBell className={`oweg-tap ${navStyles.mobileHeaderAction}`} />
                   </div>
                 </div>
 
