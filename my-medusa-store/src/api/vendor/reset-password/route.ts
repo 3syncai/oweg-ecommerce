@@ -30,15 +30,22 @@ export async function GET(_req: MedusaRequest, res: MedusaResponse) {
     </form>
     <script>
       const msg = document.getElementById('msg');
+      function show(cls, text) {
+        msg.textContent = '';
+        const d = document.createElement('div');
+        d.className = cls;
+        d.textContent = text;
+        msg.appendChild(d);
+      }
       const form = document.getElementById('f');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        msg.innerHTML = '';
+        msg.textContent = '';
         const data = new FormData(form);
         const oldp = data.get('old');
         const np = data.get('newp');
         const np2 = data.get('newp2');
-        if (np !== np2) { msg.innerHTML = '<div class="err">Passwords do not match</div>'; return; }
+        if (np !== np2) { show('err', 'Passwords do not match'); return; }
         const token = localStorage.getItem('vendor_token') || '';
         try {
           const res = await fetch('${base}/vendor/auth/change-password', {
@@ -47,10 +54,10 @@ export async function GET(_req: MedusaRequest, res: MedusaResponse) {
             body: JSON.stringify({ old_password: String(oldp||''), new_password: String(np||'') })
           });
           if (!res.ok) { const t = await res.text(); throw new Error(t || 'Failed'); }
-          msg.innerHTML = '<div class="ok">Password updated. Redirecting…</div>';
+          show('ok', 'Password updated. Redirecting…');
           setTimeout(()=>{ location.href='/vendor/dashboard'; }, 800);
         } catch (err) {
-          msg.innerHTML = '<div class="err">' + (err && err.message ? err.message : 'Error') + '</div>';
+          show('err', err && err.message ? err.message : 'Error');
         }
       })
     </script>

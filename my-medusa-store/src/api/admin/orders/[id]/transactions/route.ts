@@ -9,7 +9,7 @@ export async function POST(
   const { id } = req.params
   const payload = req.body as any
 
-  console.log("Registering transaction for order:", id, payload)
+  console.log("Registering transaction for order:", id)
 
   try {
     const paymentModule = req.scope.resolve(Modules.PAYMENT)

@@ -55,7 +55,9 @@ export function clientIpFromMedusaReq(req: {
   const headers = req.headers || {}
   const forwarded = headers["x-forwarded-for"]
   if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0]!.trim()
+    // Use the last hop (appended by our proxy); the first entries are client-controlled.
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean)
+    if (parts.length) return parts[parts.length - 1]!
   }
   if (typeof headers["x-real-ip"] === "string" && headers["x-real-ip"]) {
     return headers["x-real-ip"]

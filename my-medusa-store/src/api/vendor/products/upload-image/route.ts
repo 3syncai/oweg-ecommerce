@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { requireVendorAuth } from "../../_lib/guards"
 import { boundedUpload } from "../../../../lib/bounded-upload"
+import { resolveUploadType, matchesMagicBytes, unsupportedFileError } from "../../../../lib/upload-file-type"
 import * as path from "path"
 import * as fs from "fs"
 import { randomUUID } from "node:crypto"
@@ -171,8 +172,19 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         fileCount++
         pendingUploads++
         
+        const detected = resolveUploadType(info.filename, info.mimeType, ["image"])
+        if (!detected) {
+          file.resume()
+          pendingUploads--
+          if (!resolved) {
+            resolved = true
+            clearTimeout(timeout)
+            reject(unsupportedFileError())
+          }
+          return
+        }
+        const extension = detected.extension
         const filename = (info.filename || "file").replace(/[^a-zA-Z0-9._-]/g, "_")
-        const extension = path.extname(filename) || '.png'
         const uniqueId = randomUUID().substring(0, 8)
         const imageFilename = `${uniqueId}${extension}`
         
@@ -204,13 +216,14 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         file.on("end", async () => {
           try {
             const fileBuffer = Buffer.concat(fileChunks)
+            if (!matchesMagicBytes(fileBuffer, detected.contentType)) throw unsupportedFileError()
             
             // Upload to S3
             const command = new PutObjectCommand({
               Bucket: s3Bucket,
               Key: s3Key,
               Body: fileBuffer,
-              ContentType: info.mimeType || "image/png",
+              ContentType: detected.contentType,
             })
             
             await s3Client.send(command)
@@ -355,7 +368,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       name: error?.name,
       code: error?.code,
     })
-    return res.status([413, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
+    return res.status([413, 415, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
       message: "Failed to upload images",
       error: error.message || "Unknown error",
     })

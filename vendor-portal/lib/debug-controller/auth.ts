@@ -8,6 +8,7 @@ export const INSECURE_DEBUG_CONTROLLER_SECRETS = new Set([
   "",
   "oweg-debug-4719-change-me",
   "Test@123",
+  "generate-a-long-random-value",
 ]);
 
 const DEV_FALLBACK_SECRET = "oweg-debug-4719-change-me";

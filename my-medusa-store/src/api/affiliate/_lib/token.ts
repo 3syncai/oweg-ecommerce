@@ -1,14 +1,7 @@
+import { getJwtSecret } from "../../../lib/jwt-secret"
 import crypto from "crypto"
 
-const getSecret = () => {
-  const secret = process.env.JWT_SECRET?.trim()
-  if (!secret) {
-    throw new Error(
-      "JWT_SECRET is required — refusing to sign/verify affiliate tokens with a default secret"
-    )
-  }
-  return secret
-}
+const getSecret = () => getJwtSecret("affiliate tokens")
 
 export type AffiliateClaims = {
   sub: string
