@@ -10,7 +10,6 @@ import {
   Menu,
   ChevronDown,
   ChevronRight,
-  Bell,
   User,
   Pencil,
   Tag,
@@ -690,7 +689,7 @@ const Header: React.FC = () => {
     };
   }, []);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const mobileHome = pathname === "/" ? window.matchMedia("(max-width: 767px)") : null;
     let homeScrollAnchor = readMobileScrollY();
     let homeHeaderHidden = false;
@@ -776,15 +775,29 @@ const Header: React.FC = () => {
         ticking = false;
       });
     };
-    handleBreakpoint();
-    // The page can scroll before the header hydrates. Check the initial position from the top.
-    if (mobileHome?.matches) homeScrollAnchor = 0;
-    handleScroll();
+    const syncFromCurrentPosition = () => {
+      if (mobileHome?.matches) {
+        window.cancelAnimationFrame(frame);
+        ticking = false;
+        homeScrollAnchor = homeHeaderHidden ? readMobileScrollY() : 0;
+      }
+      handleScroll();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") syncFromCurrentPosition();
+    };
     window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("pageshow", syncFromCurrentPosition);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    chromeIgnoreUntilRef.current = 0;
+    handleBreakpoint();
+    syncFromCurrentPosition();
     return () => {
       window.cancelAnimationFrame(frame);
       mobileHome?.removeEventListener("change", handleBreakpoint);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("pageshow", syncFromCurrentPosition);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (typeof document !== "undefined") {
         delete document.documentElement.dataset.owegScrollChrome;
       }

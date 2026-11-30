@@ -191,65 +191,246 @@
 .mobileShopDrawer {
   position: fixed;
   inset: 0 auto 0 0;
-  width: min(320px, 88vw);
+  width: min(398px, calc(100vw - 24px));
   max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  margin: max(12px, env(safe-area-inset-top)) 0 0;
   padding: 0;
   border: 0;
-  color: #183c31;
-  background: white;
-  box-shadow: 12px 0 40px rgb(17 45 34 / 15%);
+  border-radius: 0 24px 24px 0;
+  color: #173d31;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  background: #fff;
+  box-shadow: 0 16px 48px #102b2845;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y pinch-zoom;
 }
 
-.mobileShopDrawer::backdrop { background: rgb(14 34 28 / 52%); }
-
+.mobileShopDrawer::-webkit-scrollbar { display: none; }
+.mobileShopDrawer::backdrop { background: rgb(14 34 28 / 50%); }
 html:has(.mobileShopDrawer[open]) { overflow: hidden; }
 
-.mobileShopPanel {
-  min-height: 100%;
-  padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
-}
+.mobileShopPanel { padding-left: env(safe-area-inset-left, 0px); }
 
 .mobileShopHeading {
+  position: relative;
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 2px 12px;
-  border-bottom: 1px solid #e6ede3;
+  align-items: flex-start;
+  min-height: 150px;
+  padding: 19px 14px 30px 24px;
+  background: #133823;
+  color: #fff;
 }
 
-.mobileShopGroup { margin-top: 20px; }
-.mobileShopGroup h2 {
-  margin: 0 8px 6px;
-  color: #516c58;
-  font-size: 0.8125rem;
-  font-weight: 700;
+.mobileShopDrawer[open] .mobileShopHeading {
+  background-image: linear-gradient(90deg, #12372355, transparent 69%), url('/images/navigation/mobile-shop-plant-lamp.webp');
+  background-position: right center;
+  background-size: cover;
 }
 
-.mobileShopGroup a {
+.mobileShopHeading a { display: inline-flex; vertical-align: top; }
+.mobileShopHeading a img { display: block; width: 102px; height: auto; }
+.mobileShopPanel .mobileShopHeading a:focus-visible { outline-color: #d3ed9a; outline-offset: 3px; }
+.mobileShopBrandLine { margin: 2px 0 0; font-size: .6875rem; }
+.mobileShopWelcome { margin-top: 18px; font-size: .875rem; font-weight: 700; line-height: 1.4; }
+.mobileShopWelcome p { margin: 0; }
+.mobileShopWelcome p + p { margin-top: 4px; font-size: .6875rem; font-weight: 500; }
+
+.mobileShopClose {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 17px;
-  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px -4px 0 0;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #f6ffee40;
+  border-radius: 50%;
+  background: #e8f6d82e;
+  color: #fff;
+}
+
+.mobileShopClose:is(:hover, :active) { background: #275d48; }
+.mobileShopClose:focus-visible { outline: 2px solid #d3ed9a; outline-offset: 2px; }
+
+.mobileShopSections {
+  position: relative;
+  display: grid;
   gap: 10px;
-  min-height: 52px;
-  padding: 6px 8px;
-  border-radius: 10px;
+  margin-top: -17px;
+  padding: 14px 18px 15px;
+  border-radius: 22px 22px 0 0;
+  background: #fff;
+}
+
+.mobileShopShortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #e8ede5;
+}
+
+.mobileShopShortcut {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 7px 3px;
+  border: 1px solid #edf0ec;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 5px #1b392113;
+  color: #143b29;
+  font-size: .75rem;
+  line-height: 1.2;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mobileShopShortcut[data-featured="true"] { background: #def2be; border-color: #d5e8b5; }
+.mobileShopShortcut[data-featured="true"]::after {
+  position: absolute;
+  bottom: -9px;
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: #548f16;
+  content: '';
+}
+.mobileShopDealDot {
+  position: absolute;
+  top: -2px;
+  right: 14%;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ed2336;
+}
+.mobileShopShortcut:is(:hover, :active) { background: #edf4e5; }
+.mobileShopSections button:focus-visible { outline: 2px solid #315e36; outline-offset: -2px; }
+.mobileShopCategoryHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.mobileShopCategoryHeading h2,
+.mobileShopGroup h2 {
+  margin: 0;
+  color: #14382b;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.mobileShopCategoryHeading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  flex-shrink: 0;
+  padding: 0 2px 0 7px;
+  color: #36662a;
+  font-size: .75rem;
   font-weight: 600;
 }
-
-.mobileShopGroup a:is(:hover, :active) { background: #f3f7ef; }
-.mobileShopIcon {
+.mobileShopCategoryGrid {
   display: grid;
-  height: 36px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+}
+.mobileShopCategoryTile {
+  grid-column: span 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 4px 3px 6px;
+  border: 1px solid #e8ebe6;
+  border-radius: 11px;
+  background: #f5f6f4;
+  box-shadow: 0 2px 4px #173d310a;
+  color: #172d22;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.mobileShopCategoryTile:nth-child(n+5) { grid-column: span 4; }
+.mobileShopCategoryTile img {
+  display: block;
+  width: 100%;
+  max-width: 80px;
+  height: 43px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.mobileShopCategoryTile[data-more="true"] { gap: 7px; background: #edf5e3; color: #244b24; }
+.mobileShopCategoryTile:is(:hover, :active) { background: #e6efdc; }
+
+.mobileShopGroup { border-top: 1px solid #e8ede5; padding-top: 10px; }
+.mobileShopGroup h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mobileShopGroup h2 svg { color: #38662a; }
+.mobileShopLinks { display: grid; gap: 5px; }
+.mobileShopGroup a {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid #edf0eb;
+  border-radius: 11px;
+  background: #fff;
+  color: #183628;
+  box-shadow: 0 2px 4px #183d2e0a;
+}
+.mobileShopGroup a:is(:hover, :active) { background: #f0f5eb; border-color: #c5d9bf; }
+.mobileShopIcon { display: grid; place-items: center; color: #2b5630; }
+.mobileShopLabel { font-size: .8125rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.mobileShopArrow { color: #5a7565; }
+.mobileShopPromotion {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 11px;
+  min-height: 68px;
+  padding: 6px 11px 6px 7px;
+  border-radius: 12px;
+  background: #ebf5d8;
+  color: #163a29;
+}
+.mobileShopPromotionIcon {
+  display: grid;
+  min-height: 54px;
   place-items: center;
   border-radius: 10px;
-  color: #315e36;
-  background: #eef5e8;
+  background: #def0be;
+  color: #25511c;
+}
+.mobileShopPromotionCopy { display: grid; justify-items: start; gap: 2px; font-size: .6875rem; line-height: 1.2; }
+.mobileShopPromotionCopy strong { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .025em; }
+.mobileShopPromotionOffer { padding: 3px 9px; border-radius: 50px; background: #1b431c; color: #fff; font-weight: 700; }
+.mobileShopPromotionArrow { padding: 4px; border-radius: 50%; background: #5d9c22; color: #fff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobileShopDrawer[open] { animation: mobileShopEnter 180ms ease-out; }
+  @keyframes mobileShopEnter { from { transform: translateX(-100%); } }
 }
 
 @media (max-width: 767px) {
