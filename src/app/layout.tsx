@@ -1,12 +1,11 @@
 // app/layout.tsx
 import type { Metadata, Viewport } from "next";
-import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 import ServiceWorkerRegister from "./sw-register";
 import Footer from "./footer/Footer";
-import HeaderSkeleton from "./header/HeaderSkeleton";
+import Header from "./header/Header";
 import MobileBottomNavShell from "@/components/mobile/MobileBottomNavShell";
 
 import { Providers } from "./providers";
@@ -56,10 +55,6 @@ const plusJakarta = localFont({
   preload: false,
   variable: "--font-plus-jakarta",
   display: "swap",
-});
-
-const Header = dynamic(() => import("./header/Header"), {
-  loading: () => <HeaderSkeleton />,
 });
 
 export const metadata: Metadata = {

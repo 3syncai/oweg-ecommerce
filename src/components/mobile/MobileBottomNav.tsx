@@ -17,14 +17,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useStoreCategories } from "@/hooks/useStoreCategories";
 import {
   ChevronRight,
-  Heart,
-  Home,
-  User,
   X,
   ChevronsLeft,
-  LayoutGrid,
   SlidersHorizontal,
-  ShoppingCart,
   Search,
 } from "lucide-react";
 import type { MedusaCategory } from "@/lib/medusa";
@@ -36,6 +31,8 @@ import { mobileCategoryArtwork } from "@/lib/mobile-category-artwork";
 import MobileProfileSheet from "@/components/mobile/MobileProfileSheet";
 import LogoutConfirmModal from "@/components/account/LogoutConfirmModal";
 import { buildLoginUrl, buildSignupUrl } from "@/lib/auth-redirect";
+import { requestMobileCategories, subscribeToMobileCategories } from "./mobile-category-navigation";
+import { mobileDockActiveKey, mobileDockItems } from "./mobile-dock-items";
 import navStyles from "./MobileBottomNav.module.css";
 import { useCartSummary } from "@/contexts/CartProvider";
 
@@ -208,16 +205,6 @@ export default function MobileBottomNav() {
   }, [categoryOpen]);
 
   useEffect(() => {
-    const openCategories = () => {
-      setProfileOpen(false);
-      setCategoryOpen(true);
-    };
-    window.addEventListener("oweg:open-mobile-categories", openCategories);
-    return () => {
-      window.removeEventListener("oweg:open-mobile-categories", openCategories);
-    };
-  }, []);
-  useEffect(() => {
     if (!sidebarOverlayOpen) return;
     if (!selectedCategoryId) return;
     if (expandedCatId !== selectedCategoryId) {
@@ -274,6 +261,11 @@ export default function MobileBottomNav() {
   useEffect(() => {
     resetPanels();
   }, [pathname, resetPanels]);
+
+  useEffect(() => subscribeToMobileCategories(() => {
+    setProfileOpen(false);
+    setCategoryOpen(true);
+  }), []);
 
   // Prefetch key routes/data so bottom nav taps feel instant
   useEffect(() => {
@@ -395,7 +387,6 @@ export default function MobileBottomNav() {
     }
   }, [subProducts, brandFilter]);
 
-  const iconSize = "w-[22px] h-[22px]";
   const _fetchPrefProducts = useCallback(
     async (query: {
       tag?: string;
@@ -417,55 +408,7 @@ export default function MobileBottomNav() {
     },
     [],
   );
-  const navActiveKey = profileOpen
-    ? "profile"
-    : categoryOpen || pathname?.startsWith("/c/")
-      ? "categories"
-      : pathname === "/cart" || pathname === "/checkout"
-        ? "cart"
-    : pathname?.startsWith("/account/wishlist") ||
-        pathname?.startsWith("/wishlist")
-      ? "wishlist"
-      : pathname?.startsWith("/account")
-        ? "profile"
-        : pathname === "/"
-          ? "home"
-          : null;
-  const navItems = [
-    {
-      key: "home",
-      label: "Home",
-      href: "/",
-      icon: <Home className={iconSize} />,
-    },
-    {
-      key: "categories",
-      label: "Categories",
-      href: undefined,
-      icon: <LayoutGrid className={iconSize} />,
-    },
-    {
-      key: "cart",
-      label: "Cart",
-      href: "/cart",
-      badge: cartCount,
-      icon: <ShoppingCart className={iconSize} />,
-    },
-    {
-      key: "wishlist",
-      label: "Wishlist",
-      href: "/wishlist",
-      badge: wishlistCount,
-      icon: <Heart className={iconSize} />,
-      prefetchKey: "wishlist",
-    },
-    {
-      key: "profile",
-      label: "Account",
-      href: "/account",
-      icon: <User className={iconSize} />,
-    },
-  ];
+  const navActiveKey = profileOpen ? "profile" : categoryOpen ? "categories" : mobileDockActiveKey(pathname);
 
   const customerName = useMemo(() => {
     if (!customer) return "";
@@ -524,11 +467,14 @@ export default function MobileBottomNav() {
     <>
       <nav
         aria-label="Primary"
+        data-oweg-mobile-dock="interactive"
         className={navStyles.bottomNav}
       >
         <div className={navStyles.dock}>
-          {navItems.map((item) => {
+          {mobileDockItems.map((item) => {
             const active = navActiveKey === item.key;
+            const Icon = item.icon;
+            const badge = item.key === "cart" ? cartCount : item.key === "wishlist" ? wishlistCount : 0;
             return (
               <button
                 key={item.key}
@@ -539,18 +485,17 @@ export default function MobileBottomNav() {
                 className={navStyles.item}
                 data-active={active}
                 onMouseEnter={() => {
-                  if (item.prefetchKey === "wishlist") prefetchWishlist();
+                  if (item.key === "wishlist") prefetchWishlist();
                 }}
                 onFocus={() => {
-                  if (item.prefetchKey === "wishlist") {
+                  if (item.key === "wishlist") {
                     void router.prefetch("/wishlist");
                   }
                 }}
                 onClick={(e) => {
                   e.preventDefault();
                   if (item.key === "categories") {
-                    setProfileOpen(false);
-                    setCategoryOpen(true);
+                    requestMobileCategories();
                     return;
                   }
                   if (item.key === "profile") {
@@ -562,10 +507,10 @@ export default function MobileBottomNav() {
                 }}
               >
                 <span className={navStyles.icon}>
-                  {item.icon}
-                  {item.badge ? (
+                  <Icon size={22} aria-hidden="true" />
+                  {badge ? (
                     <span className={navStyles.badge}>
-                      {item.badge > 99 ? "99+" : item.badge}
+                      {badge > 99 ? "99+" : badge}
                     </span>
                   ) : null}
                 </span>
