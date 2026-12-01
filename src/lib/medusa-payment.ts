@@ -23,17 +23,21 @@ function capturePool(): Pool {
     return sharedCapturePool;
 }
 
-async function withOrderRepairLock(orderId:string, task:(client:PoolClient)=>Promise<{success:boolean;error?:string;itemTitle?:string}>, checkout=false) {
+async function withOrderRepairLock(orderId:string, task:(client:PoolClient)=>Promise<{success:boolean;error?:string;itemTitle?:string}>, checkout=false, clearStockPending=false) {
  const pool=createPaymentPool(),client=await pool.connect();
  try {await client.query("BEGIN");await client.query("SET LOCAL lock_timeout='10s'");
    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["order-payment:"+orderId]);
-   const order=(await client.query('SELECT id,status,metadata FROM "order" WHERE id=$1 FOR UPDATE',[orderId])).rows[0];
+   const order=(await client.query('SELECT id,status,metadata,is_draft_order FROM "order" WHERE id=$1 FOR UPDATE',[orderId])).rows[0];
    if(!order)throw new Error('order_missing');
+   if(clearStockPending && (order.is_draft_order || order.status==='draft')) throw new Error('checkout_requires_placed_order');
    if(checkout && (['canceled','cancelled'].includes(order.status) || order.metadata?.checkout_tombstone || order.metadata?.checkout_status==='payment_failed')) throw new Error('checkout_closed');
    if(['canceled','cancelled'].includes(order.status)){await client.query('COMMIT');return {success:true};}
    const result=await task(client);
    if (checkout && result.success) {
-     await client.query(`UPDATE "order" SET updated_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||'{"checkout_stock_secured":true}'::jsonb WHERE id=$1`, [orderId]);
+     // Publish readiness in the reservation transaction so the capture writer can see it immediately.
+     await client.query(`UPDATE "order" SET updated_at=now(),metadata=COALESCE(metadata,'{}'::jsonb)||$2::jsonb WHERE id=$1`, [
+       orderId, JSON.stringify({ checkout_stock_secured: true, ...(clearStockPending ? { checkout_stock_pending: false } : {}) }),
+     ]);
    }
    await client.query(result.success?"COMMIT":"ROLLBACK");return result;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);return {success:false,error:error instanceof Error?error.message:"order_repair_failed"};}
@@ -109,7 +113,7 @@ export async function ensureOrderShippingMethod(orderId: string) {
  * Ensures all items in an order have stock reservations.
  * If missing, creates them against the default stock location.
  */
-export async function ensureOrderReservations(orderId: string, checkout = false) {
+export async function ensureOrderReservations(orderId: string, checkout: boolean | "payment_confirmation" = false) {
     if (!process.env.DATABASE_URL) return { success: false, error: 'No DB URL' };
     return withOrderRepairLock(orderId, async pool => {
         console.log(`📦 Checking reservations for order: ${orderId}`);
@@ -184,7 +188,7 @@ export async function ensureOrderReservations(orderId: string, checkout = false)
         console.log('✅ Reservations created.');
         return { success: true };
 
-    }, checkout);
+    }, Boolean(checkout), checkout === "payment_confirmation");
 }
 
 export async function checkoutStockIssue(orderId: string) {
@@ -198,7 +202,7 @@ export async function checkoutStockIssue(orderId: string) {
     return { status: 503, error: "We could not verify stock. Please retry checkout.", code: "stock_check_failed" };
 }
 
-export async function ensurePlacedOrderFulfillmentReady(orderId: string) {
+export async function ensurePlacedOrderFulfillmentReady(orderId: string, options?: { confirmCheckoutStock: boolean }) {
     if (!orderId?.trim()) {
         return {
             shipping: { success: false as const, error: "missing_order_id" },
@@ -207,7 +211,7 @@ export async function ensurePlacedOrderFulfillmentReady(orderId: string) {
     }
     console.log(`ensurePlacedOrderFulfillmentReady: ${orderId}`);
     const shipping = await ensureOrderShippingMethod(orderId);
-    const reservations = await ensureOrderReservations(orderId);
+    const reservations = await ensureOrderReservations(orderId, options?.confirmCheckoutStock ? "payment_confirmation" : false);
     return { shipping, reservations };
 }
 
