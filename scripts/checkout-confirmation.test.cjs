@@ -53,7 +53,11 @@ test('Razorpay direct confirmation requires verified capture, saved placement an
       runPostConvertCheckoutSideEffects: async () => {},
     },
     '@/lib/medusa-payment': {
-      ensurePlacedOrderFulfillmentReady: async () => ({ shipping: { success: true }, reservations: { success: ready } }),
+      ensurePlacedOrderFulfillmentReady: async (id, options) => {
+        assert.equal(id, saved.id);
+        assert.equal(options.confirmCheckoutStock, true);
+        return { shipping: { success: true }, reservations: { success: ready } };
+      },
       finalizeRazorpayOrderPayment: async () => { writes++; return { ok: true, paymentCreated: true }; },
     },
     '@/lib/wallet-coin-order': {},

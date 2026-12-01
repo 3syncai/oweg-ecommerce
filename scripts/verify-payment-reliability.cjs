@@ -154,7 +154,7 @@ async function main(){
    assert.equal(Number((await pool.query("SELECT SUM(net_amount) AS n FROM vendor_earnings_log WHERE vendor_id='vendor_a'")).rows[0].n),0);
    assert.equal(Number((await pool.query("SELECT SUM(net_amount) AS n FROM vendor_earnings_log WHERE vendor_id='vendor_b'")).rows[0].n),90);
  });
- await pool.query(`ALTER TABLE "order" ADD version int DEFAULT 1;ALTER TABLE order_item ADD fulfilled_quantity numeric DEFAULT 0;
+ await pool.query(`ALTER TABLE "order" ADD version int DEFAULT 1, ADD is_draft_order boolean DEFAULT false;ALTER TABLE order_item ADD fulfilled_quantity numeric DEFAULT 0;
  ALTER TABLE product_variant ADD manage_inventory boolean DEFAULT true;ALTER TABLE product_variant ADD allow_backorder boolean DEFAULT false;
  CREATE TABLE stock_location(id text PRIMARY KEY,name text,deleted_at timestamptz);INSERT INTO stock_location VALUES('loc','Default Warehouse',NULL);
  CREATE TABLE product_variant_inventory_item(variant_id text,inventory_item_id text,required_quantity numeric DEFAULT 1,deleted_at timestamptz);
@@ -175,6 +175,19 @@ async function main(){
    await stockOrder('stock_b');assert.equal((await medusa.ensureOrderReservations('stock_b')).success,false);
    assert.equal((await pool.query("SELECT count(*)::int AS n FROM reservation_item WHERE line_item_id='line_stock_b'")).rows[0].n,0);
  });
+ await test('payment confirmation saves successful stock readiness without waiting for a worker and keeps shortages pending', async () => {
+   const readStock = async id => (await pool.query('SELECT metadata FROM "order" WHERE id=$1', [id])).rows[0].metadata;
+   await pool.query(`UPDATE "order" SET metadata='{"checkout_stock_pending":true}' WHERE id IN ('stock_a','stock_b')`);
+   const retries = await Promise.all([1, 2].map(() => medusa.ensureOrderReservations('stock_a', 'payment_confirmation')));
+   assert(retries.every(result => result.success));
+   const secured = await readStock('stock_a');
+   assert.equal(secured.checkout_stock_secured, true);
+   assert.equal(secured.checkout_stock_pending, false);
+   assert.equal(Number((await pool.query("SELECT reserved_quantity FROM inventory_level WHERE id='level'")).rows[0].reserved_quantity), 1);
+   assert.equal((await medusa.ensureOrderReservations('stock_b', 'payment_confirmation')).success, false);
+   assert.equal((await readStock('stock_b')).checkout_stock_pending, true);
+   assert.equal((await readStock('stock_b')).checkout_stock_secured, undefined);
+ });
  await test('completed fulfillment and cancelled orders are not re-reserved on retry',async()=>{
    await pool.query("UPDATE order_item SET fulfilled_quantity=quantity WHERE order_id='stock_b'");assert.equal((await medusa.ensureOrderReservations('stock_b')).success,true);
    await stockOrder('stock_c');await pool.query("UPDATE \"order\" SET status='canceled' WHERE id='stock_c'");assert.equal((await medusa.ensureOrderReservations('stock_c')).success,true);
@@ -183,9 +196,10 @@ async function main(){
  await test('inventory write fault rolls back reservation and level together',async()=>{
    await pool.query("UPDATE inventory_level SET stocked_quantity=10 WHERE id='level'");await stockOrder('stock_d');
    await pool.query(`CREATE FUNCTION fail_level() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected level fault'; END $$;CREATE TRIGGER fail_level BEFORE UPDATE ON inventory_level FOR EACH ROW EXECUTE FUNCTION fail_level()`);
-   try{assert.equal((await medusa.ensureOrderReservations('stock_d')).success,false);}finally{await pool.query('DROP TRIGGER fail_level ON inventory_level;DROP FUNCTION fail_level()');}
+   try{assert.equal((await medusa.ensureOrderReservations('stock_d', 'payment_confirmation')).success,false);}finally{await pool.query('DROP TRIGGER fail_level ON inventory_level;DROP FUNCTION fail_level()');}
    assert.equal((await pool.query("SELECT count(*)::int AS n FROM reservation_item WHERE line_item_id='line_stock_d'")).rows[0].n,0);
    assert.equal(Number((await pool.query("SELECT reserved_quantity FROM inventory_level WHERE id='level'")).rows[0].reserved_quantity),1);
+   assert.equal((await pool.query(`SELECT metadata->>'checkout_stock_secured' AS secured FROM "order" WHERE id='stock_d'`)).rows[0].secured, null);
  });
  await test('a shortage in one bundle component rolls back the whole reservation',async()=>{
    await stockOrder('bundle');

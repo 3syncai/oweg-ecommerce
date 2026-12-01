@@ -23,7 +23,7 @@ const results = [];
 function load(file, source) {
   const exports = {};
   const code = ts.transpileModule(source || fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { exports, require: name => name === '@/lib/medusa-admin' ? {} : name === '@/lib/payment-reliability' ? load('my-medusa-store/src/lib/payment-reliability.ts') : require(name), process, console, Buffer, setTimeout, clearTimeout }, { filename: file });
+  vm.runInNewContext(code, { exports, require: name => name === '@/lib/medusa-admin' ? {} : name === '@/lib/payment-reliability' ? load('my-medusa-store/src/lib/payment-reliability.ts') : name === '@/lib/payment-capture-transaction' ? load('src/lib/payment-capture-transaction.ts') : require(name), process, console, Buffer, setTimeout, clearTimeout }, { filename: file });
   return exports;
 }
 async function fixture(id, amountMinor = 10000) {
@@ -95,6 +95,53 @@ async function main() {
   await test('12 concurrent callbacks create exactly one capture and accounting entry', async () => {
     await fixture('concurrent'); await Promise.all(Array.from({ length: 12 }, () => recordCaptureAtomically(pool, input('concurrent'))));
     assert.equal(await count('payment', 'concurrent'), 1); assert.equal(await count('order_transaction', 'concurrent'), 1);
+  });
+  await test('verified online capture and stock confirmation agree in both callback orders', async () => {
+    await pool.query(`
+      ALTER TABLE "order" ADD status text DEFAULT 'pending';
+      ALTER TABLE product_variant ADD manage_inventory boolean DEFAULT false, ADD allow_backorder boolean DEFAULT false;
+      ALTER TABLE order_line_item ADD title text DEFAULT 'QA item';
+      ALTER TABLE order_item ADD fulfilled_quantity numeric DEFAULT 0;
+      CREATE TABLE order_shipping (id text PRIMARY KEY, order_id text);
+      INSERT INTO product_variant(id, product_id, manage_inventory, allow_backorder) VALUES ('short-variant', 'short-product', true, true);
+      CREATE TABLE stock_location (id text, name text, deleted_at timestamptz);
+      INSERT INTO stock_location VALUES ('loc', 'Default Warehouse', NULL);
+      CREATE TABLE product_variant_inventory_item (variant_id text, inventory_item_id text, required_quantity numeric, deleted_at timestamptz);
+      INSERT INTO product_variant_inventory_item VALUES ('short-variant', 'short-inventory', 1, NULL);
+      CREATE TABLE reservation_item (quantity numeric, line_item_id text, inventory_item_id text, deleted_at timestamptz);
+      CREATE TABLE inventory_level (id text, stocked_quantity numeric, reserved_quantity numeric, inventory_item_id text, location_id text, deleted_at timestamptz);
+      INSERT INTO inventory_level VALUES ('level', 0, 0, 'short-inventory', 'loc', NULL);
+    `);
+    const medusa = load('src/lib/medusa-payment.ts');
+    const stock = id => medusa.ensurePlacedOrderFulfillmentReady(id, { confirmCheckoutStock: true });
+    const read = async id => (await pool.query('SELECT metadata FROM "order" WHERE id=$1', [id])).rows[0].metadata;
+    for (const id of ['storefront_first', 'webhook_first', 'shortage', 'draft_only', 'cancelled_order']) {
+      await fixture(id);
+      await pool.query('INSERT INTO order_shipping VALUES ($1,$1)', [id]);
+    }
+    assert.equal((await stock('storefront_first')).reservations.success, true);
+    await recordCaptureAtomically(pool, input('storefront_first'));
+    assert.equal((await read('storefront_first')).checkout_stock_pending, false);
+    assert.equal((await read('storefront_first')).razorpay_payment_status, 'captured');
+
+    await recordCaptureAtomically(pool, input('webhook_first'));
+    assert.equal((await read('webhook_first')).checkout_stock_pending, true);
+    await Promise.all([recordCaptureAtomically(pool, input('webhook_first')), stock('webhook_first')]);
+    assert.equal((await read('webhook_first')).checkout_stock_pending, false);
+    assert.equal(await count('payment', 'webhook_first'), 1);
+    assert.equal(await count('order_transaction', 'webhook_first'), 1);
+
+    await pool.query("UPDATE order_line_item SET variant_id='short-variant' WHERE id='line_shortage'");
+    await recordCaptureAtomically(pool, input('shortage'));
+    assert.equal((await stock('shortage')).reservations.error, 'insufficient_inventory_for_paid_order');
+    assert.equal((await read('shortage')).checkout_stock_pending, true);
+
+    await pool.query(`UPDATE "order" SET is_draft_order=true WHERE id='draft_only';
+      UPDATE "order" SET status='canceled' WHERE id='cancelled_order'`);
+    for (const id of ['draft_only', 'cancelled_order']) {
+      assert.equal((await stock(id)).reservations.success, false);
+      assert.equal((await read(id)).checkout_stock_secured, undefined);
+    }
   });
   await test('capture wins over concurrent and delayed terminal/failure callbacks', async () => {
     await fixture('late_failure');

@@ -246,7 +246,7 @@ export async function POST(req: Request) {
 
     // FORCE RESERVATIONS AND SHIPPING METHOD
     console.log("razorpay confirm: Ensuring order readiness...");
-    const readiness = await ensurePlacedOrderFulfillmentReady(finalOrderId);
+    const readiness = await ensurePlacedOrderFulfillmentReady(finalOrderId, { confirmCheckoutStock: true });
     if (!readiness.reservations.success) {
       await updateOrderMetadata(finalOrderId, { checkout_stock_pending: true });
     }
