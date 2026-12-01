@@ -22,6 +22,7 @@ import {
   type RazorpaySuccessResponse,
 } from "@/lib/razorpay-client";
 import { warmRazorpayCheckout } from "@/lib/razorpay-warmup";
+import { submitRazorpayConfirmation } from "@/lib/razorpay-confirm-client";
 import {
   clearStaleBuyNowSnapshot,
   getCheckoutFailedPath,
@@ -1566,46 +1567,16 @@ function CheckoutPageInner() {
     } catch {
       // sessionStorage unavailable — success page still fire-and-forgets via reconcile
     }
-    void fetch("/api/checkout/razorpay/confirm", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        medusaOrderId: draft.medusaOrderId,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_signature: response.razorpay_signature,
-        amount_minor: amountMinor,
-        currency,
-      }),
-      keepalive: true,
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json().catch(() => ({}))) as {
-          orderId?: string;
-          medusaOrderId?: string;
-        };
-        const finalId = data.orderId || data.medusaOrderId;
-        if (finalId && finalId !== draft.medusaOrderId) {
-          try {
-            const checkoutItem = sessionStorage.getItem(`oweg_checkout_item:${draft.medusaOrderId}`);
-            if (checkoutItem) sessionStorage.setItem(`oweg_checkout_item:${finalId}`, checkoutItem);
-            sessionStorage.setItem(
-              "oweg_pending_rzp_confirm",
-              JSON.stringify({
-                medusaOrderId: draft.medusaOrderId,
-                finalOrderId: finalId,
-                at: Date.now(),
-              })
-            );
-          } catch {
-            /* ignore */
-          }
-        }
-      })
-      .catch((err) => {
-        console.error("razorpay background confirm failed", err);
-      });
+    void submitRazorpayConfirmation({
+      medusaOrderId: draft.medusaOrderId,
+      razorpay_payment_id: response.razorpay_payment_id,
+      razorpay_order_id: response.razorpay_order_id,
+      razorpay_signature: response.razorpay_signature,
+      amount_minor: amountMinor,
+      currency,
+    }).catch((err) => {
+      console.error("razorpay background confirm failed", err);
+    });
     router.push(
       `${RAZORPAY_SUCCESS}?orderId=${encodeURIComponent(draft.medusaOrderId)}&confirming=1`
     );
