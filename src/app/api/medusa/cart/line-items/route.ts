@@ -59,82 +59,52 @@ async function backend(path: string, init?: RequestInit) {
   }
 }
 
-function buildCartCreateBody(): RequestInit["body"] {
-  const payload: Record<string, string> = {}
-  if (SALES_CHANNEL_ID) payload.sales_channel_id = SALES_CHANNEL_ID
-  if (REGION_ID) payload.region_id = REGION_ID
-  if (Object.keys(payload).length === 0) return undefined
-  return JSON.stringify(payload)
-}
-
 export const dynamic = "force-dynamic"
 
 async function getFlashSaleData() {
   try { return await cartFlashSale() } catch { return null }
 }
 
-type EnsureCartResult = {
-  cartId: string
-  shouldSetCookie: boolean
-}
-
-async function ensureCartId(req: NextRequest): Promise<EnsureCartResult> {
+async function getExistingCartId(req: NextRequest) {
   const c = await cookies()
-  let existing = c.get(CART_COOKIE)?.value
-  
-  // Check for guest cart in request header (from localStorage)
-  if (!existing) {
-    existing = req.headers.get(GUEST_CART_HEADER) || undefined
-  }
-  
-  if (existing) {
-    return { cartId: existing, shouldSetCookie: false }
-  }
-  const body = buildCartCreateBody()
-  const res = await backend(`/store/carts`, {
-    method: "POST",
-    ...(body ? { body } : {}),
-  })
-  if (!res.ok) throw new Error("create cart failed")
-  const json = await res.json()
-  const id = json.cart?.id || json.id
-  if (!id) throw new Error("cart id missing from backend")
-  return { cartId: id, shouldSetCookie: true }
+  return c.get(CART_COOKIE)?.value || req.headers.get(GUEST_CART_HEADER) || undefined
 }
 
-async function createFreshCart(): Promise<string> {
-  const body = buildCartCreateBody()
-  const res = await backend(`/store/carts`, {
+type CartItem = { variant_id: string; quantity: number; metadata?: Record<string, unknown> }
+
+function createCartWithItem(item: CartItem) {
+  return backend("/store/carts", {
     method: "POST",
-    ...(body ? { body } : {}),
+    body: JSON.stringify({
+      ...(SALES_CHANNEL_ID ? { sales_channel_id: SALES_CHANNEL_ID } : {}),
+      ...(REGION_ID ? { region_id: REGION_ID } : {}),
+      items: [item],
+    }),
   })
-  if (!res.ok) throw new Error(`create cart failed: ${res.status}`)
-  const json = await res.json()
-  const cartId = json.cart?.id || json.id
-  if (!cartId) throw new Error("cart id missing from backend")
-  return cartId
 }
 
-async function addLineItemRequest(cartId: string, body: { variant_id: string; quantity: number; metadata?: Record<string, unknown> }) {
+async function addLineItemRequest(cartId: string, body: CartItem) {
   return backend(`/store/carts/${encodeURIComponent(cartId)}/line-items`, {
     method: "POST",
     body: JSON.stringify(body),
   })
 }
 
-async function cheapestAvailableVariant(variantId: string, quantity: number): Promise<string> {
-  try {
-    const res = await backend(`/store/catalog-offers?variant_id=${encodeURIComponent(variantId)}`)
-    if (!res.ok) return variantId
-    const data = await res.json() as { offers?: Array<{ variant_id: string; available: number; price: number }> }
-    const flash = await getFlashSaleData() as { active?: boolean; products?: Array<{ variant_id?: string; flash_sale_price?: number }> } | null
-    const flashPrices = new Map(flash?.active ? flash.products?.map(product => [product.variant_id, product.flash_sale_price] as const) : [])
-    return data.offers
-      ?.filter(offer => offer.available >= quantity)
-      .sort((a, b) => Math.min(flashPrices.get(a.variant_id) ?? a.price, a.price) - Math.min(flashPrices.get(b.variant_id) ?? b.price, b.price) || b.available - a.available)[0]?.variant_id || variantId
-  } catch {
-    return variantId
-  }
+type SellerOffer = {
+  variant_id: string
+  available: number
+  price: number
+  flash_sale?: { flash_sale_price: number }
+}
+
+function cheapestAvailableVariant(offers: SellerOffer[], variantId: string, quantity: number, flash: Awaited<ReturnType<typeof getFlashSaleData>>) {
+  const products = flash?.active && Array.isArray(flash.products)
+    ? flash.products as Array<{ variant_id: string; flash_sale_price: number }>
+    : []
+  const flashPrices = new Map(products.map(product => [product.variant_id, product.flash_sale_price] as const))
+  const effectivePrice = (offer: SellerOffer) => Math.min(flashPrices.get(offer.variant_id) ?? offer.price, offer.price)
+  return offers.filter(offer => offer.available >= quantity)
+    .sort((a, b) => effectivePrice(a) - effectivePrice(b) || b.available - a.available)[0]?.variant_id || variantId
 }
 
 async function readErrorPayload(res: Response) {
@@ -158,45 +128,56 @@ export async function POST(req: NextRequest) {
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY_PER_ITEM) {
       return NextResponse.json({ error: `Maximum ${MAX_QUANTITY_PER_ITEM} units per item` }, { status: 400 })
     }
-    const selectedVariantId = (body.seller_selected === true || body.expected_flash_price !== undefined) ? variant_id : await cheapestAvailableVariant(variant_id, quantity)
-    const offerQuery = new URLSearchParams({ variant_id: selectedVariantId })
-    if (body.expected_flash_price !== undefined) {
+    const hasExpectedFlashPrice = body.expected_flash_price !== undefined
+    const sellerPinned = body.seller_selected === true || hasExpectedFlashPrice
+    const offerQuery = new URLSearchParams({ variant_id })
+    if (hasExpectedFlashPrice) {
       offerQuery.set("deals", "1")
       offerQuery.set("quantity", String(quantity))
       offerQuery.set("pincode", String(body.delivery_pincode ?? ""))
     }
-    const offersRes = await backend(`/store/catalog-offers?${offerQuery}`)
+    const offersPath = `/store/catalog-offers?${offerQuery}`
+    const flashPrices = sellerPinned ? null : getFlashSaleData()
+    let offersRes = await backend(offersPath)
+    // Preserve the fallback to the requested seller if automatic selection fails.
+    const canSelectSeller = !sellerPinned && offersRes.ok
+    if (!sellerPinned && !offersRes.ok) offersRes = await backend(offersPath)
     if (!offersRes.ok) {
       return NextResponse.json({ error: "Unable to verify seller stock. Please try again." }, { status: 503 })
     }
-    const offers = await offersRes.json() as { offers?: Array<{ variant_id?: string; available?: number; flash_sale?: { flash_sale_price: number } }> }
-    const selectedOffer = offers.offers?.find(offer => offer.variant_id === selectedVariantId)
+    const offerData = await offersRes.json() as { offers?: SellerOffer[] } | null
+    const offers = offerData?.offers ?? []
+    const selectedVariantId = canSelectSeller
+      ? cheapestAvailableVariant(offers, variant_id, quantity, await flashPrices)
+      : variant_id
+    const selectedOffer = offers.find(offer => offer.variant_id === selectedVariantId)
     if (!selectedOffer || !Number.isFinite(Number(selectedOffer.available)) || Number(selectedOffer.available) < quantity) {
       return NextResponse.json({ error: "This item is out of stock or has insufficient stock from this seller" }, { status: 409 })
     }
-    if (body.expected_flash_price !== undefined && selectedOffer.flash_sale?.flash_sale_price !== body.expected_flash_price) {
+    if (hasExpectedFlashPrice && selectedOffer.flash_sale?.flash_sale_price !== body.expected_flash_price) {
       return NextResponse.json({ error: "This deal has changed. Open the product to review current seller prices." }, { status: 409 })
     }
-    const itemBody = { variant_id: selectedVariantId, quantity, ...((body.seller_selected === true || body.expected_flash_price !== undefined) ? { metadata: { seller_selected: true } } : {}) }
-    let { cartId } = await ensureCartId(req)
+    const itemBody = { variant_id: selectedVariantId, quantity, ...(sellerPinned ? { metadata: { seller_selected: true } } : {}) }
+    let cartId = await getExistingCartId(req)
     let existingQuantity = 0
-    const existingCartRes = await backend(`/store/carts/${encodeURIComponent(cartId)}`)
-    if (existingCartRes.ok) {
-      const existingCart = await existingCartRes.json() as { cart?: { items?: Array<{ variant_id?: string; quantity?: number }> } }
-      existingQuantity = existingCart.cart?.items
-        ?.filter(item => item.variant_id === selectedVariantId)
-        .reduce((total, item) => total + (Number(item.quantity) || 0), 0) || 0
-      if (existingQuantity + quantity > MAX_QUANTITY_PER_ITEM) {
-        return NextResponse.json({ error: `Maximum ${MAX_QUANTITY_PER_ITEM} units per item` }, { status: 400 })
+    if (cartId) {
+      const existingCartRes = await backend(`/store/carts/${encodeURIComponent(cartId)}`)
+      if (existingCartRes.ok) {
+        const existingCart = await existingCartRes.json() as { cart?: { items?: Array<{ variant_id?: string; quantity?: number }> } }
+        existingQuantity = existingCart.cart?.items
+          ?.filter(item => item.variant_id === selectedVariantId)
+          .reduce((total, item) => total + (Number(item.quantity) || 0), 0) || 0
+        if (existingQuantity + quantity > MAX_QUANTITY_PER_ITEM) {
+          return NextResponse.json({ error: `Maximum ${MAX_QUANTITY_PER_ITEM} units per item` }, { status: 400 })
+        }
+      } else if (existingCartRes.status !== 404 && existingCartRes.status !== 410) {
+        return NextResponse.json({ error: "Unable to verify your current cart. Please try again." }, { status: 503 })
       }
-    }
-    if (!existingCartRes.ok && existingCartRes.status !== 404 && existingCartRes.status !== 410) {
-      return NextResponse.json({ error: "Unable to verify your current cart. Please try again." }, { status: 503 })
     }
     if (Number(selectedOffer.available) < existingQuantity + quantity) {
       return NextResponse.json({ error: `Only ${selectedOffer.available} units are available from this seller` }, { status: 409 })
     }
-    if (body.expected_flash_price !== undefined && existingQuantity > 0) {
+    if (hasExpectedFlashPrice && existingQuantity > 0) {
       offerQuery.set("quantity", String(existingQuantity + quantity))
       const response = await backend(`/store/catalog-offers?${offerQuery}`)
       if (!response.ok) return NextResponse.json({ error: "Unable to verify the deal for this quantity." }, { status: 503 })
@@ -205,19 +186,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "This quantity no longer qualifies. Review the current seller offer." }, { status: 409 })
       }
     }
-    let res = await addLineItemRequest(cartId, itemBody)
-    let attempts = 0
-
-    // If cart was stale (deleted upstream), create a fresh one and retry once.
-    while (!res.ok && res.status === 404 && attempts < 1) {
-      try {
-        cartId = await createFreshCart()
-        res = await addLineItemRequest(cartId, itemBody)
-        attempts += 1
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "failed to refresh cart"
-        return NextResponse.json({ error: msg }, { status: 500 })
-      }
+    let res = cartId ? await addLineItemRequest(cartId, itemBody) : await createCartWithItem(itemBody)
+    // Recover a deleted cart on an explicit 404. Never replay an ambiguous write.
+    if (cartId && res.status === 404) {
+      res = await createCartWithItem(itemBody)
+      cartId = undefined
     }
 
     if (!res.ok) {
@@ -229,8 +202,10 @@ export async function POST(req: NextRequest) {
     }
 
     const data = await res.json()
+    cartId ??= data.cart?.id
+    if (!cartId) throw new Error("cart id missing from backend")
     
-    const pricedData = await priceCartPayload(data, body.expected_flash_price !== undefined)
+    const pricedData = await priceCartPayload(data, hasExpectedFlashPrice)
 
     // Always persist cart identity after a successful add. Previously we only set
     // the cookie when one already existed, so logged-in users (and cleared-cookie

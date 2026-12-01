@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useCartSummary } from "@/contexts/CartProvider";
 import { checkoutConfirmationState, confirmationPollDelay } from "@/lib/checkout-confirmation";
 import { fetchCheckoutOrder, type CheckoutOrderFetchResult } from "@/lib/checkout-order-request";
+import { submitRazorpayConfirmation } from "@/lib/razorpay-confirm-client";
 
 type OrderSummary = {
   id: string;
@@ -51,7 +52,11 @@ function OrderSuccessPageInner() {
   const [initialOrderChecked, setInitialOrderChecked] = useState(false);
   const [confirmFailed, setConfirmFailed] = useState(false);
   const [confirmFailReason, setConfirmFailReason] = useState<string | null>(null);
+  const [verifiedConfirmation, setVerifiedConfirmation] = useState<{ id: string; state: "confirmed" | "payment_received" } | null>(null);
+  const serverConfirmation = verifiedConfirmation?.id === orderId ? verifiedConfirmation.state : undefined;
+  const confirmedByResponse = serverConfirmation === "confirmed";
   const pollAttempts = useRef(0);
+  const pollNow = useRef<(() => void) | null>(null);
   const consecutiveNotFound = useRef(0);
   const clearedCartRef = useRef(false);
   const confirmStartedRef = useRef(false);
@@ -117,6 +122,7 @@ function OrderSuccessPageInner() {
 
   useEffect(() => {
     setOrder(null);
+    setVerifiedConfirmation(previous => previous?.id === orderId ? previous : null);
     setAuthRequired(false);
     setInitialOrderChecked(false);
     setAutoPollingStarted(false);
@@ -156,9 +162,21 @@ function OrderSuccessPageInner() {
     };
   }, [orderId, isConfirmingFlow, isCodCheckout, router]);
 
+  function followPlacedOrder(finalId: string) {
+    try {
+      const checkoutItem = sessionStorage.getItem(`oweg_checkout_item:${orderId}`);
+      if (checkoutItem) {
+        sessionStorage.setItem(`oweg_checkout_item:${finalId}`, checkoutItem);
+        sessionStorage.removeItem(`oweg_checkout_item:${orderId}`);
+      }
+    } catch { /* Order status remains available when storage is disabled. */ }
+    router.replace(`/order/success?orderId=${encodeURIComponent(finalId)}&confirming=1`);
+  }
+
   // Razorpay: await confirm (from session handoff) and replace URL with placed order id.
   useEffect(() => {
     if (!orderId || !isConfirmingFlow || isCodCheckout) return;
+    if (confirmedByResponse) return;
     if (confirmStartedRef.current) return;
     confirmStartedRef.current = true;
     let cancelled = false;
@@ -201,9 +219,7 @@ function OrderSuccessPageInner() {
             } catch {
               /* ignore */
             }
-            router.replace(
-              `/order/success?orderId=${encodeURIComponent(pending.finalOrderId)}&confirming=1`
-            );
+            followPlacedOrder(pending.finalOrderId);
           }
           return;
         }
@@ -214,32 +230,22 @@ function OrderSuccessPageInner() {
           pending.razorpay_order_id &&
           pending.razorpay_signature
         ) {
-          const confirmRes = await fetch("/api/checkout/razorpay/confirm", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              medusaOrderId: pending.medusaOrderId,
-              razorpay_payment_id: pending.razorpay_payment_id,
-              razorpay_order_id: pending.razorpay_order_id,
-              razorpay_signature: pending.razorpay_signature,
-              amount_minor: pending.amount_minor,
-              currency: pending.currency,
-            }),
+          const { ok, status, data: confirmData } = await submitRazorpayConfirmation({
+            medusaOrderId: pending.medusaOrderId,
+            razorpay_payment_id: pending.razorpay_payment_id,
+            razorpay_order_id: pending.razorpay_order_id,
+            razorpay_signature: pending.razorpay_signature,
+            amount_minor: pending.amount_minor,
+            currency: pending.currency,
           });
-          const confirmData = (await confirmRes.json().catch(() => ({}))) as {
-            orderId?: string;
-            medusaOrderId?: string;
-            error?: string;
-          };
+          if (cancelled) return;
           try {
             sessionStorage.removeItem("oweg_pending_rzp_confirm");
           } catch {
             /* ignore */
           }
 
-          if (cancelled) return;
-
-          if (confirmRes.status === 404 || confirmData.error === "order_not_found") {
+          if (status === 404 || confirmData.error === "order_not_found") {
             // Attempt recover before showing "no longer available" — dismiss race
             // may have tombstoned the draft while Razorpay already captured.
             try {
@@ -261,9 +267,7 @@ function OrderSuccessPageInner() {
                 error?: string;
               };
               if (!cancelled && recoverRes.ok && recoverData.ok && recoverData.orderId) {
-                router.replace(
-                  `/order/success?orderId=${encodeURIComponent(recoverData.orderId)}&confirming=1`
-                );
+                followPlacedOrder(recoverData.orderId);
                 return;
               }
               if (!cancelled && recoverData.error === "orphan_capture") {
@@ -283,7 +287,7 @@ function OrderSuccessPageInner() {
             return;
           }
 
-          if (confirmRes.status === 502 && confirmData.error === "orphan_capture") {
+          if (status === 502 && confirmData.error === "orphan_capture") {
             stopPollingWithFailure(
               "Payment was received but we could not attach it to an order automatically. Contact support with your payment reference — you will not be charged twice."
             );
@@ -291,10 +295,27 @@ function OrderSuccessPageInner() {
           }
 
           const finalId = confirmData.orderId || confirmData.medusaOrderId || orderId;
+          const confirmed = ok && confirmData.confirmation === "confirmed";
+          if (confirmed || ((ok || status === 503) && confirmData.confirmation === "payment_received")) {
+            setVerifiedConfirmation({ id: finalId, state: confirmed ? "confirmed" : "payment_received" });
+          }
+          if (confirmed) {
+            setPolling(false);
+            setConfirmFailed(false);
+          }
           if (finalId && finalId !== orderId) {
-            router.replace(`/order/success?orderId=${encodeURIComponent(finalId)}&confirming=1`);
+            followPlacedOrder(finalId);
             return;
           }
+          if (confirmed) {
+            // Fetch receipt details separately. A pending receipt never blocks the confirmed heading.
+            await inFlightOrders.current.get(`${orderId}:summary`);
+            if (cancelled) return;
+            const { order: receipt } = await fetchOrder();
+            if (!cancelled && receipt) setOrder(receipt);
+            return;
+          }
+          if (confirmData.confirmation === "payment_received") return;
         } else {
           const reconcileRes = await fetch("/api/checkout/razorpay/reconcile", {
             method: "POST",
@@ -304,7 +325,7 @@ function OrderSuccessPageInner() {
           const reconciled = await reconcileRes.json().catch(() => ({})) as { orderId?: string; medusaOrderId?: string };
           const finalId = reconciled.orderId || reconciled.medusaOrderId;
           if (!cancelled && reconcileRes.ok && finalId && finalId !== orderId) {
-            router.replace(`/order/success?orderId=${encodeURIComponent(finalId)}&confirming=1`);
+            followPlacedOrder(finalId);
             return;
           }
         }
@@ -354,18 +375,29 @@ function OrderSuccessPageInner() {
   }, [orderId]);
 
   useEffect(() => {
-    if (!orderId || authRequired) return;
+    if (!orderId || authRequired || confirmedByResponse) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
+    let checking = false;
+    let lastCheckAt = -Infinity;
+    const generation = requestGeneration.current;
+
+    function schedule(delay: number) {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (!cancelled && !checking && document.visibilityState !== "hidden") {
+        timer = setTimeout(() => { void tick(); }, delay);
+      }
+    }
 
     async function tick() {
-      if (cancelled) return;
-      if (document.visibilityState === "hidden") {
-        timer = setTimeout(() => { void tick(); }, 10000);
-        return;
-      }
+      timer = null;
+      if (cancelled || checking || document.visibilityState === "hidden") return;
+      checking = true;
+      lastCheckAt = performance.now();
       pollAttempts.current += 1;
       const { order: latest, notFound } = await fetchOrder(orderId, true);
+      checking = false;
       if (cancelled) return;
 
       if (notFound) {
@@ -378,7 +410,7 @@ function OrderSuccessPageInner() {
           setPolling(false);
           setConfirmFailed(false);
           const details = await fetchOrder();
-          if (!cancelled && details.order) setOrder(details.order);
+          if (generation === requestGeneration.current && details.order) setOrder(details.order);
           return;
         }
       }
@@ -394,22 +426,25 @@ function OrderSuccessPageInner() {
         return;
       }
 
-      timer = setTimeout(() => {
-        void tick();
-      }, confirmationPollDelay(pollAttempts.current));
+      schedule(confirmationPollDelay(pollAttempts.current));
     }
 
+    const checkSoon = () => schedule(Math.max(0, confirmationPollDelay(0) - (performance.now() - lastCheckAt)));
     if (polling) {
       pollAttempts.current = 0;
-      timer = setTimeout(() => { void tick(); }, confirmationPollDelay(0));
+      pollNow.current = checkSoon;
+      schedule(confirmationPollDelay(0));
+      document.addEventListener("visibilitychange", checkSoon);
     }
 
     return () => {
       cancelled = true;
+      if (pollNow.current === checkSoon) pollNow.current = null;
       if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkSoon);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [polling, orderId, authRequired]);
+  }, [polling, orderId, authRequired, confirmedByResponse]);
 
   const metadataStatus =
     typeof order?.metadata?.razorpay_payment_status === "string"
@@ -426,11 +461,12 @@ function OrderSuccessPageInner() {
   const codStatus =
     typeof order?.metadata?.cod_status === "string" ? order.metadata.cod_status : undefined;
   const isCodPending = isCod && codStatus !== "confirmed" && !confirmFailed;
-  const isPaidOnline = confirmation.paid;
-  const isOrderComplete = confirmation.complete;
-  const isPaid = isOrderComplete;
+  // The server writes pending_recording only after validating the capture.
+  const isPaidOnline = confirmation.paid || metadataStatus === "pending_recording" || serverConfirmation !== undefined;
+  const isOrderComplete = confirmation.complete || (confirmedByResponse && !confirmation.cancelled);
+  const isPaid = confirmation.complete;
   const statusMessage = confirmation.cancelled ? "This order was cancelled. Check its details for the latest payment or refund status."
-    : isPaidOnline && order?.metadata?.checkout_stock_pending === true
+    : isPaidOnline && !isOrderComplete && order?.metadata?.checkout_stock_pending === true
     ? "Payment received. We are checking stock for your order. Please do not pay again."
     : confirmFailed && !isOrderComplete
     ? confirmFailReason || "We couldn't confirm this order."
@@ -537,12 +573,13 @@ function OrderSuccessPageInner() {
 
   return <OrderConfirmation
     order={order} orderId={orderId} complete={isOrderComplete} failed={(!isOrderComplete && confirmFailed) || confirmation.cancelled || !orderId}
-    cod={isCod} message={orderId ? statusMessage : "Open My Orders to find your purchases and their latest status."} total={totalRupees} coins={coinsEarned}
-    loading={loading} polling={polling}
+    cod={isCod} paymentReceived={isPaidOnline && !isCod && !confirmation.cancelled} message={orderId ? statusMessage : "Open My Orders to find your purchases and their latest status."} total={totalRupees} coins={coinsEarned}
+    loading={loading}
     onRefresh={() => {
       consecutiveNotFound.current = 0;
       setConfirmFailed(false);
-      setPolling(true);
+      if (pollNow.current) pollNow.current();
+      else setPolling(true);
     }}
   />;
 }

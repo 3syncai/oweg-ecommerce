@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { verifyCheckoutPaymentSignature } from "@/lib/razorpay";
 import { verifyCheckoutCapture } from "@/lib/verify-checkout-capture";
 import { CaptureVerificationError } from "@/lib/payment-capture-validation";
+import { checkoutConfirmationState } from "@/lib/checkout-confirmation";
 import {
   updateOrderMetadata,
 } from "@/lib/medusa-admin";
@@ -57,6 +58,17 @@ function stringifyErrorDetails(error: unknown) {
 }
 
 export async function POST(req: Request) {
+  const timings: string[] = [];
+  let phaseStarted = performance.now();
+  const markPhase = (name: string) => {
+    const now = performance.now();
+    timings.push(`${name};dur=${(now - phaseStarted).toFixed(1)}`);
+    phaseStarted = now;
+  };
+  const reply = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store", "Server-Timing": timings.join(", ") },
+  });
   try {
     const body = (await req.json().catch(() => ({}))) as ConfirmBody;
     const { medusaOrderId, razorpay_payment_id, razorpay_order_id, razorpay_signature } = body;
@@ -81,8 +93,10 @@ export async function POST(req: Request) {
       medusaOrderId, paymentId: razorpay_payment_id, gatewayOrderId: razorpay_order_id,
       claimedAmountMinor: body.amount_minor, claimedCurrency: body.currency,
     });
+    markPhase("verification");
 
-    let placed = await ensurePlacedCheckoutOrder(medusaOrderId);
+    const placed = await ensurePlacedCheckoutOrder(medusaOrderId);
+    markPhase("placement");
     if (!placed) {
       // Draft may be tombstoned/missing after dismiss race — recover from Razorpay capture.
       const { recoverRazorpayCapture } = await import("@/lib/razorpay-capture-recover");
@@ -94,13 +108,15 @@ export async function POST(req: Request) {
         amountMinor,
         currencyCode,
       });
+      markPhase("recovery");
       if (recovered.ok) {
-        return NextResponse.json({
+        return reply({
           ok: true,
           recovered: true,
           paymentCreated: recovered.paymentCreated,
           medusaOrderId: recovered.orderId,
           orderId: recovered.orderId,
+          confirmation: "payment_received",
         });
       }
       if (recovered.error === "orphan_capture") {
@@ -226,6 +242,7 @@ export async function POST(req: Request) {
         error: stringifyErrorDetails(error),
       });
     }
+    markPhase("order_sync");
 
     // FORCE RESERVATIONS AND SHIPPING METHOD
     console.log("razorpay confirm: Ensuring order readiness...");
@@ -233,6 +250,7 @@ export async function POST(req: Request) {
     if (!readiness.reservations.success) {
       await updateOrderMetadata(finalOrderId, { checkout_stock_pending: true });
     }
+    markPhase("readiness");
 
     // Create payment records + sync Medusa admin "Captured" status
     let paymentCreated = false;
@@ -269,6 +287,7 @@ export async function POST(req: Request) {
       cod_status: null,
       cod_post_process_done: null,
     });
+    markPhase("accounting");
 
     // Background repair if payment module rows failed but Razorpay already captured.
     if (!finalizeOk || !paymentCreated) {
@@ -313,20 +332,33 @@ export async function POST(req: Request) {
     }
 
     if (!finalizeOk || !paymentCreated) {
-      return NextResponse.json({ ok: false, error: "payment_recording_pending", paymentReceived: true,
-        orderId: finalOrderId, adminReconcileRequired: true }, { status: 503 });
+      return reply({ ok: false, error: "payment_recording_pending", paymentReceived: true,
+        orderId: finalOrderId, adminReconcileRequired: true, confirmation: "payment_received" }, 503);
     }
 
     // Spend wallet coins after successful payment (discount already on order from draft-order).
+    let confirmation = "payment_received";
     try {
       const pool = getPool();
       if (!pool) throw new Error("Database not configured");
 
       const metaResult = await pool.query(
-        `SELECT metadata FROM "order" WHERE id = $1`,
+        `SELECT id, status, is_draft_order, customer_id, metadata FROM "order" WHERE id = $1 AND deleted_at IS NULL`,
         [finalOrderId]
       );
-      const dbMetadata = metaResult.rows[0]?.metadata || {};
+      const savedOrder = metaResult.rows[0];
+      const dbMetadata = savedOrder?.metadata || {};
+      if (
+        readiness.reservations.success && readiness.shipping.success &&
+        savedOrder?.is_draft_order === false &&
+        dbMetadata.checkout_stock_secured === true &&
+        dbMetadata.razorpay_payment_status === "captured" &&
+        dbMetadata.razorpay_payment_id === razorpay_payment_id &&
+        dbMetadata.razorpay_order_id === razorpay_order_id &&
+        checkoutConfirmationState(savedOrder).complete
+      ) {
+        confirmation = "confirmed";
+      }
       const coinMinor =
         typeof dbMetadata?.coin_discount_minor === "number"
           ? dbMetadata.coin_discount_minor
@@ -338,9 +370,7 @@ export async function POST(req: Request) {
         const customerId =
           typeof dbMetadata?.customer_id === "string"
             ? dbMetadata.customer_id
-            : (
-                await pool.query(`SELECT customer_id FROM "order" WHERE id = $1`, [finalOrderId])
-              ).rows[0]?.customer_id;
+            : savedOrder?.customer_id;
 
         if (customerId) {
           await finalizeCoinSpendForOrder({
@@ -353,16 +383,18 @@ export async function POST(req: Request) {
     } catch (coinError) {
       console.error("Coin spend error:", coinError);
     }
+    markPhase("receipt");
 
     // Non-blocking: affiliate webhooks + customer-affiliate coins after response
     // Post-payment effects are committed to payment_work with the capture.
 
-    return NextResponse.json({
+    return reply({
       ok: true,
       paymentCreated,
       finalizeOk,
       medusaOrderId: finalOrderId,
       orderId: finalOrderId,
+      confirmation,
       adminReconcileRequired: !finalizeOk || !paymentCreated,
     });
   } catch (err) {

@@ -7,7 +7,7 @@ const ts = require('typescript');
 function load(file, deps = {}) {
   const exports = {};
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { exports, URL, require: name => {
+  vm.runInNewContext(code, { exports, URL, performance, console, process: { env: { DATABASE_URL: 'mock' } }, require: name => {
     if (!(name in deps)) throw Error('Unexpected dependency: ' + name);
     return deps[name];
   } });
@@ -21,6 +21,73 @@ test('capture alone never confirms a draft, cancelled or suppressed order', () =
   }
   assert.equal(state.checkoutConfirmationState(null).complete, false);
   assert.equal(state.checkoutConfirmationState(order).complete, true);
+});
+
+test('Razorpay direct confirmation requires verified capture, saved placement and secured stock', async () => {
+  const saved = {
+    id: 'order_qa', status: 'pending', is_draft_order: false, customer_id: 'customer_qa',
+    metadata: { checkout_stock_secured: true, razorpay_payment_id: 'pay_qa', razorpay_order_id: 'gateway_qa', razorpay_payment_status: 'captured', razorpay_signature: 'private' },
+  };
+  let row = saved;
+  let ready = true;
+  let signatureValid = true;
+  let validCapture = true;
+  let placed = 0;
+  let writes = 0;
+  class CaptureVerificationError extends Error {
+    code = 'payment_amount_mismatch';
+    status = 409;
+  }
+  const route = load('src/app/api/checkout/razorpay/confirm/route.ts', {
+    'next/server': next,
+    '@/lib/razorpay': { verifyCheckoutPaymentSignature: () => signatureValid },
+    '@/lib/verify-checkout-capture': { verifyCheckoutCapture: async () => {
+      if (!validCapture) throw new CaptureVerificationError();
+      return { amountMinor: 12345, currencyCode: 'INR' };
+    } },
+    '@/lib/payment-capture-validation': { CaptureVerificationError },
+    '@/lib/checkout-confirmation': state,
+    '@/lib/medusa-admin': { updateOrderMetadata: async () => ({ ok: true }) },
+    '@/lib/checkout-order': {
+      ensurePlacedCheckoutOrder: async () => { placed++; return { orderId: saved.id, order: saved }; },
+      runPostConvertCheckoutSideEffects: async () => {},
+    },
+    '@/lib/medusa-payment': {
+      ensurePlacedOrderFulfillmentReady: async () => ({ shipping: { success: true }, reservations: { success: ready } }),
+      finalizeRazorpayOrderPayment: async () => { writes++; return { ok: true, paymentCreated: true }; },
+    },
+    '@/lib/wallet-coin-order': {},
+    '@/lib/oweg10-shared': {},
+    '@/lib/oweg10': {},
+    pg: { Pool: class { async query() { return { rows: row ? [row] : [] }; } } },
+  });
+  const submit = () => route.POST({ json: async () => ({
+    medusaOrderId: saved.id, razorpay_payment_id: 'pay_qa', razorpay_order_id: 'gateway_qa', razorpay_signature: 'signed', amount_minor: 12345,
+  }) });
+  const confirmed = await submit();
+  assert.equal(confirmed.body.confirmation, 'confirmed');
+  assert.match(confirmed.headers['Server-Timing'], /verification;dur=.*placement;dur=.*readiness;dur=.*accounting;dur=/);
+  assert.equal(confirmed.headers['Cache-Control'], 'private, no-store');
+  assert(!JSON.stringify(confirmed.body).includes('private'));
+  for (const snapshot of [
+    null, { ...saved, status: 'canceled' }, { ...saved, is_draft_order: true },
+    { ...saved, metadata: { ...saved.metadata, checkout_stock_pending: true } },
+    { ...saved, metadata: { ...saved.metadata, checkout_stock_secured: false } },
+    { ...saved, metadata: { ...saved.metadata, razorpay_payment_id: 'different_payment' } },
+  ]) {
+    row = snapshot;
+    assert.equal((await submit()).body.confirmation, 'payment_received');
+  }
+  row = saved;
+  ready = false;
+  assert.equal((await submit()).body.confirmation, 'payment_received');
+  const before = [placed, writes];
+  signatureValid = false;
+  assert.equal((await submit()).status, 400);
+  signatureValid = true;
+  validCapture = false;
+  assert.equal((await submit()).status, 409);
+  assert.deepEqual([placed, writes], before);
 });
 test('COD needs persisted confirmation and placement; online uses persisted capture', () => {
   assert.equal(state.checkoutConfirmationState({ ...order, payment_status: "captured", metadata: {checkout_stock_pending:true} }).complete, false);

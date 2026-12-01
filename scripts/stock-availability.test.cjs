@@ -37,22 +37,28 @@ test('catalog merge selects a stocked seller rather than a cheaper backorder', (
   assert.equal(result.variant_id, 'stocked-variant')
 })
 
-function cartRoute({ offers = [], status = 200, existing = 0, deals = [] } = {}) {
+function cartRoute({ offers = [], status = 200, existing = 0, deals = [], newCart = false, stale = false, sale = [] } = {}) {
   const writes = []
+  const reads = []
   const axios = async request => {
-    if (request.method !== 'get') { writes.push(request); return { status: 200, data: { cart: { id: 'cart-test' } } } }
+    if (request.method !== 'get') {
+      writes.push(request)
+      if (stale && request.url.endsWith('/line-items')) return { status: 404, data: {} }
+      return { status: 200, data: { cart: { id: 'cart-test', items: request.data.items } } }
+    }
+    reads.push(request.url)
     if (request.url.includes('/catalog-offers')) return { status, data: { offers:offers.map(offer=>({...offer,flash_sale:deals.find(d=>d.variant_id===offer.variant_id)})) } }
     if (request.url.includes('/flash-sale')) return { status: 200, data: { active: !!deals.length, products: deals } }
     return { status: 200, data: { cart: { id: 'cart-test', items: [{ variant_id: 'variant-test', quantity: existing }] } } }
   }
   const route = load('src/app/api/medusa/cart/line-items/route.ts', {
     'next/server': { NextResponse: { json: (body, init = {}) => ({ body, status: init.status || 200, cookies: { set() {} } }) } },
-    'next/headers': { cookies: async () => ({ get: () => ({ value: 'cart-test' }) }) },
+    'next/headers': { cookies: async () => ({ get: () => newCart ? undefined : { value: 'cart-test' } }) },
     axios,
-    '@/lib/cart-flash-prices': { cartFlashSale: async () => ({active:false}), priceCartPayload: async data => data },
+    '@/lib/cart-flash-prices': { cartFlashSale: async () => ({ active: sale.length > 0, products: sale }), priceCartPayload: async data => data },
     '@/lib/cart-cookie': { CART_COOKIE:'cart_id', cartCookieOptions:()=>({}) },
   })
-  return { writes, post: (quantity = 1, pinned = true, expected_flash_price) => route.POST({
+  return { reads, writes, post: (quantity = 1, pinned = true, expected_flash_price) => route.POST({
     json: async () => ({ variant_id: 'variant-test', quantity, seller_selected: pinned, expected_flash_price }), headers: { get: () => null },
   }) }
 }
@@ -77,6 +83,49 @@ test('a stocked offer can still be added to the cart', async () => {
   const api = cartRoute({ offers: [{ variant_id: 'variant-test', available: 12, price: 324 }] })
   assert.equal((await api.post()).status, 200)
   assert.equal(api.writes.length, 1)
+})
+
+test('first add selects the lowest effective price with one lookup and creates the cart with its item', async () => {
+  const api = cartRoute({
+    newCart: true,
+    offers: [
+      { variant_id: 'variant-test', available: 2, price: 750 },
+      { variant_id: 'other', available: 3, price: 851 },
+    ],
+    sale: [{ variant_id: 'other', flash_sale_price: 729 }],
+  })
+  const response = await api.post(1, false)
+  assert.equal(response.status, 200)
+  assert.equal(response.body.guestCartId, 'cart-test')
+  assert.equal(api.reads.length, 1)
+  assert.match(api.reads[0], /catalog-offers/)
+  assert.equal(api.writes.length, 1)
+  assert.match(api.writes[0].url, /\/store\/carts$/)
+  assert.equal(api.writes[0].data.items.length, 1)
+  assert.equal(api.writes[0].data.items[0].variant_id, 'other')
+  assert.equal(api.writes[0].data.items[0].quantity, 1)
+})
+
+test('the first advertised deal retains seller pinning when created with the cart', async () => {
+  const api = cartRoute({
+    newCart: true,
+    offers: [{ variant_id: 'variant-test', available: 2, price: 851 }],
+    deals: [{ variant_id: 'variant-test', flash_sale_price: 729 }],
+  })
+  assert.equal((await api.post(1, true, 729)).status, 200)
+  assert.equal(api.writes[0].data.items[0].metadata.seller_selected, true)
+  assert.match(api.reads[0], /deals=1/)
+  assert.equal(api.reads.length, 1)
+})
+
+test('a deleted cart is replaced with a single create-and-add write after an explicit 404', async () => {
+  const api = cartRoute({ stale: true, offers: [{ variant_id: 'variant-test', available: 12, price: 324 }] })
+  assert.equal((await api.post(1, false)).status, 200)
+  assert.equal(api.reads.filter(url => url.includes('/catalog-offers')).length, 1)
+  assert.equal(api.writes.length, 2)
+  assert.match(api.writes[0].url, /\/line-items$/)
+  assert.match(api.writes[1].url, /\/store\/carts$/)
+  assert.equal(api.writes[1].data.items[0].variant_id, 'variant-test')
 })
 
 test('expired or repriced advertised offers never write a cart or substitute another seller', async () => {
