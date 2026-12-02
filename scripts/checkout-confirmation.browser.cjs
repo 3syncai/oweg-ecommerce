@@ -32,7 +32,8 @@ async function main() {
         if (config.hidden) Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
         const timeout = window.setTimeout.bind(window);
         // Accelerate the UI's long retry schedule; mock network delay stays unscaled.
-        window.setTimeout = (fn, ms, ...args) => timeout(fn, ms >= 1000 ? ms / 50 : ms, ...args);
+        if (!config.realTimers) window.setTimeout = (fn, ms, ...args) => timeout(fn, ms >= 1000 ? ms / 50 : ms, ...args);
+        window.startedAt = performance.now();
         let statuses = 0;
         const base = { id: 'order_qa', display_id: 123, status: 'pending', is_draft_order: true, payment_status: 'captured', currency_code: 'inr', total: 123.45,
           display_totals: { itemsSubtotal: 150.45, shipping: 0, promoDiscount: 27, grandTotal: 123.45 },
@@ -77,12 +78,18 @@ async function main() {
             window.activeStatus--;
             if (config.notFound && statuses <= 6) return response({}, 404);
             if (config.transient && statuses <= 2) return response({}, 503);
-            if (!config.stayDraft && !config.cancelled && statuses >= (config.notFound ? 7 : 3)) {
+            if (!config.stayDraft && !config.cancelled && statuses >= (config.readyOnFirstStatus ? 1 : config.notFound ? 7 : 3)) {
               base.is_draft_order = false;
               if (config.cod) base.metadata.cod_status = 'confirmed';
               else { base.payment_status = 'paid'; base.metadata.razorpay_payment_status = 'captured'; }
             }
             return response({ order: { id: base.id, status: base.status, payment_status: base.payment_status, is_draft_order: base.is_draft_order, metadata: base.metadata } });
+          }
+          if (config.slowFirstReceipt && window.requests.filter(r => r.url.includes('order-summary')).length === 1) {
+            const staleReceipt = response({ order: base });
+            await new Promise(resolve => timeout(resolve, 4000));
+            window.firstReceiptFinished = true;
+            return staleReceipt;
           }
           return response({ order: base });
         };
@@ -106,6 +113,24 @@ async function main() {
       await page.getByRole('heading', { name: 'Payment received' }).waitFor();
       await page.getByText(/please don’t pay again/i).waitFor();
       assert.equal(await page.getByRole('link', { name: 'View my orders' }).getAttribute('href'), '/account/orders');
+      assert.equal(await page.evaluate(() => window.requests.some(r => r.url.includes('cart/clear'))), false);
+    });
+    await scenario('live status confirms before a slow stale receipt and waits to clear the cart', { query: '&confirming=1', pending: true, slowFirstReceipt: true, readyOnFirstStatus: true, realTimers: true }, async page => {
+      await confirmed(page);
+      assert.equal(await page.evaluate(() => Boolean(window.firstReceiptFinished)), false);
+      console.log('Fixture: status visible after %d ms with a 4000 ms receipt response', await page.evaluate(() => Math.round(performance.now() - window.startedAt)));
+      assert.equal(await page.evaluate(() => window.requests.some(r => r.url.includes('cart/clear'))), false);
+      await page.waitForFunction(() => window.firstReceiptFinished && window.requests.some(r => r.url.includes('cart/clear')));
+      await page.getByText('QA product').waitFor();
+      assert.equal(await page.getByRole('heading', { name: 'Thank you for your order!' }).count(), 1);
+    });
+    await scenario('slow online confirmation stops spinning and offers an exit', { mobile: true, query: '&confirming=1', pending: true, stayDraft: true, realTimers: true }, async page => {
+      await page.getByRole('heading', { name: 'Checking your payment' }).waitFor();
+      assert.equal(await page.getByRole('status').filter({ has: page.getByRole('heading', { name: 'Checking your payment' }) }).locator('[class*="animate-spin"]').count(), 1);
+      await page.getByText(/you can leave this page and check my orders later/i).waitFor({ timeout: 4500 });
+      assert.equal(await page.locator('[class*="animate-spin"]').count(), 0);
+      assert.equal(await page.getByRole('link', { name: 'View my orders' }).getAttribute('href'), '/account/orders');
+      assert.equal(await page.getByRole('heading', { name: 'Payment received' }).count(), 0);
       assert.equal(await page.evaluate(() => window.requests.some(r => r.url.includes('cart/clear'))), false);
     });
     await scenario('a saved verified capture still being recorded does not claim order confirmation', { pending: true, stayDraft: true, recordingPending: true }, async page => {

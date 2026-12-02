@@ -149,6 +149,7 @@ export async function recordCaptureAtomically(pool: Pool, input: CaptureInput) {
     await client.query('UPDATE "order" SET metadata=COALESCE(metadata,\'{}\'::jsonb)||$2::jsonb,updated_at=now() WHERE id=$1', [input.orderId, JSON.stringify({
       ...(!existingPayment && metadata.checkout_stock_secured !== true ? { checkout_stock_pending: true } : {}),
       payment_method: "razorpay", checkout_status: "paid", razorpay_payment_status: "captured",
+      cod_status: null, cod_post_process_done: null,
       checkout_tombstone: false, checkout_failed_at: null,
       razorpay_payment_id: input.razorpayPaymentId, razorpay_order_id: input.razorpayOrderId,
       razorpay_signature: input.razorpaySignature, razorpay_amount_minor: input.amountMinor,

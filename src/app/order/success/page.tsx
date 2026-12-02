@@ -114,6 +114,19 @@ function OrderSuccessPageInner() {
     return request;
   }
 
+  function applyReceipt(receipt: OrderSummary) {
+    setOrder(previous => {
+      const current = checkoutConfirmationState(previous);
+      const incoming = checkoutConfirmationState(receipt);
+      // A receipt request started earlier can finish after a terminal status read.
+      if (previous?.id === receipt.id && !incoming.cancelled &&
+          (current.cancelled || (current.complete && !incoming.complete))) {
+        return { ...receipt, ...previous, metadata: { ...receipt.metadata, ...previous.metadata } };
+      }
+      return receipt;
+    });
+  }
+
   function stopPollingWithFailure(reason: string) {
     setPolling(false);
     setConfirmFailed(true);
@@ -312,7 +325,7 @@ function OrderSuccessPageInner() {
             await inFlightOrders.current.get(`${orderId}:summary`);
             if (cancelled) return;
             const { order: receipt } = await fetchOrder();
-            if (!cancelled && receipt) setOrder(receipt);
+            if (!cancelled && receipt) applyReceipt(receipt);
             return;
           }
           if (confirmData.confirmation === "payment_received") return;
@@ -332,7 +345,7 @@ function OrderSuccessPageInner() {
 
         if (!cancelled) {
           const { order: o, notFound } = await fetchOrder();
-          if (o) setOrder(o);
+          if (o) applyReceipt(o);
           if (notFound) {
             consecutiveNotFound.current += 1;
           }
@@ -355,9 +368,13 @@ function OrderSuccessPageInner() {
     (async () => {
       const { order: o, notFound, cancelled, authRequired: needsAuth } = await fetchOrder();
       if (!mounted || cancelled || needsAuth) return;
-      if (o) setOrder(o);
+      if (o) {
+        applyReceipt(o);
+        const state = checkoutConfirmationState(o);
+        if (state.complete || state.cancelled) setPolling(false);
+      }
       if (notFound) consecutiveNotFound.current += 1;
-      if (!o && !notFound) {
+      if (!o && !notFound && !(isConfirmingFlow && !isCodCheckout)) {
         setAutoPollingStarted(true);
         setPolling(true);
       }
@@ -405,12 +422,18 @@ function OrderSuccessPageInner() {
       } else if (latest) {
         consecutiveNotFound.current = 0;
         const state = checkoutConfirmationState(latest);
-        setOrder(previous => ({ ...previous, ...latest, metadata: { ...previous?.metadata, ...latest.metadata } }));
+        setOrder(previous => {
+          const current = checkoutConfirmationState(previous);
+          if (!state.cancelled && (current.cancelled || (current.complete && !state.complete))) return previous;
+          return { ...previous, ...latest, metadata: { ...previous?.metadata, ...latest.metadata } };
+        });
         if (state.complete || state.cancelled) {
           setPolling(false);
           setConfirmFailed(false);
+          await inFlightOrders.current.get(`${orderId}:summary`);
+          if (generation !== requestGeneration.current) return;
           const details = await fetchOrder();
-          if (generation === requestGeneration.current && details.order) setOrder(details.order);
+          if (generation === requestGeneration.current && details.order) applyReceipt(details.order);
           return;
         }
       }
@@ -486,10 +509,10 @@ function OrderSuccessPageInner() {
     typeof order?.metadata?.mode === "string" ? (order.metadata.mode as string) : undefined;
 
   useEffect(() => {
-    const shouldClear = isPaid;
+    const shouldClear = isPaid && initialOrderChecked;
     if (!shouldClear || clearedCartRef.current) return;
+    clearedCartRef.current = true;
     if (orderMode === "buy_now") {
-      clearedCartRef.current = true;
       if (typeof window !== "undefined") {
         const key = `oweg_checkout_item:${orderId}`;
         const purchased = sessionStorage.getItem(key);
@@ -519,17 +542,16 @@ function OrderSuccessPageInner() {
         }
       } catch (err) {
         console.warn("Failed to clear cart after order", err);
-      } finally {
-        clearedCartRef.current = true;
       }
     };
 
     void clearCart();
-  }, [isPaid, orderMode, orderPaymentMethod, orderId, refreshCart]);
+  }, [isPaid, initialOrderChecked, orderMode, orderPaymentMethod, orderId, refreshCart]);
 
   useEffect(() => {
     if (!orderId || isCod || confirmFailed || authRequired || confirmation.cancelled) return;
-    if (!initialOrderChecked) return;
+    // On Razorpay return the lightweight status read can run while the receipt loads.
+    if (!initialOrderChecked && !(isConfirmingFlow && !isCodCheckout)) return;
     if (isOrderComplete || polling || autoPollingStarted) return;
     setAutoPollingStarted(true);
     setPolling(true);
@@ -539,6 +561,7 @@ function OrderSuccessPageInner() {
     confirmFailed,
     initialOrderChecked,
     isCod,
+    isCodCheckout,
     confirmation.cancelled,
     isConfirmingFlow,
     isOrderComplete,
@@ -571,7 +594,7 @@ function OrderSuccessPageInner() {
 
   if (authRequired) return <div className="min-h-[75vh] bg-slate-50 px-4 py-10"><section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"><h1 className="text-2xl font-semibold text-slate-900">Sign in to view your order</h1><p className="mt-3 text-sm leading-6 text-slate-600">Your session has expired. Sign in with the account used at checkout to see your order and payment status.</p><p className="mt-3 text-sm text-slate-600">You do not need to make another payment.</p><Link className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--oweg-green)] px-5 py-3 font-medium text-[var(--oweg-ink)]" href={`/login?redirect=${encodeURIComponent(`/order/success?${params.toString()}`)}`}>Sign in to view order</Link><p className="mt-5 break-all font-mono text-xs text-slate-500">Order reference: {orderId}</p></section></div>;
 
-  return <OrderConfirmation
+  return <OrderConfirmation key={orderId}
     order={order} orderId={orderId} complete={isOrderComplete} failed={(!isOrderComplete && confirmFailed) || confirmation.cancelled || !orderId}
     cod={isCod} paymentReceived={isPaidOnline && !isCod && !confirmation.cancelled} message={orderId ? statusMessage : "Open My Orders to find your purchases and their latest status."} total={totalRupees} coins={coinsEarned}
     loading={loading}

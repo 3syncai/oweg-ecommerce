@@ -142,6 +142,8 @@ export async function POST(req: Request) {
       console.error("razorpay confirm: discount/summary sync failed", sideErr);
     }
 
+    markPhase("order_sync");
+
     // Store all payment data in metadata
     const metadata = {
       razorpay_payment_status: "pending_recording",
@@ -164,6 +166,8 @@ export async function POST(req: Request) {
     if (!metaRes.ok) {
       console.error("razorpay confirm: metadata update failed", { status: metaRes.status, data: metaRes.data });
     }
+
+    markPhase("verified_payment_write");
 
     try {
       const reservationToken =
@@ -242,7 +246,7 @@ export async function POST(req: Request) {
         error: stringifyErrorDetails(error),
       });
     }
-    markPhase("order_sync");
+    markPhase("coupon");
 
     // FORCE RESERVATIONS AND SHIPPING METHOD
     console.log("razorpay confirm: Ensuring order readiness...");
@@ -280,13 +284,16 @@ export async function POST(req: Request) {
       console.error("razorpay confirm: missing payable amount for order", finalOrderId);
     }
 
-    await updateOrderMetadata(finalOrderId, {
-      payment_method: "razorpay",
-      razorpay_capture_status: finalizeOk && paymentCreated ? "captured" : "failed",
-      razorpay_admin_reconcile_required: !finalizeOk || !paymentCreated,
-      cod_status: null,
-      cod_post_process_done: null,
-    });
+    // Successful capture already committed these flags with the payment ledger.
+    if (!finalizeOk || !paymentCreated) {
+      await updateOrderMetadata(finalOrderId, {
+        payment_method: "razorpay",
+        razorpay_capture_status: "failed",
+        razorpay_admin_reconcile_required: true,
+        cod_status: null,
+        cod_post_process_done: null,
+      });
+    }
     markPhase("accounting");
 
     // Background repair if payment module rows failed but Razorpay already captured.
