@@ -15,7 +15,7 @@ exports.createHarness=async()=>{
    const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
    vm.runInNewContext(js,{exports:output,require:name=>{
      if(external.has(name)) return external.get(name);
-     if(name==='pg')return {Pool:class{constructor(){return {query:pool.query.bind(pool),connect:pool.connect.bind(pool),end:async()=>undefined};}}};
+     if(name==='pg')return {Pool:class{constructor(){return {query:pool.query.bind(pool),connect:pool.connect.bind(pool),on:pool.on.bind(pool),end:async()=>undefined};}}};
      if(name.startsWith('@/'))return load('src/'+name.slice(2)+'.ts');
      if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+(path.extname(name)?'':'.ts'));
      return require(name);

@@ -6,9 +6,9 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 
-function fixture(env, initialSettings = {}, { draftStatus = 200, sessionStatus = 200, stockIssue = null } = {}) {
+function fixture(env, initialSettings = {}, { draftStatus = 200, sessionStatus = 200, stockIssue = null, recoveryFails = false, sellerStatus = 200 } = {}) {
   const modules = new Map();
-  const calls = { pools: 0, queries: [], errors: [], carts: 0, temporaryCarts: 0, drafts: 0, gateway: 0 };
+  const calls = { pools: 0, queries: [], errors: [], carts: 0, temporaryCarts: 0, drafts: 0, gateway: 0, stockHolds: 0 };
   let settings = initialSettings;
   let tableExists = true;
   let bootstrapError;
@@ -49,9 +49,11 @@ function fixture(env, initialSettings = {}, { draftStatus = 200, sessionStatus =
     '@/lib/medusa-auth': {
       medusaStoreFetch: async () => Response.json({ customer: { id: 'cus_fixture' } }, { status: sessionStatus }),
     },
-    '@/lib/medusa-payment': {checkoutStockIssue: async () => stockIssue},
+    '@/lib/medusa-payment': { checkoutStockIssue: async () => { calls.stockHolds++; return stockIssue; } },
     '@/lib/checkout-order': {updateCheckoutOrderMetadata:async()=>{}},
-    '@/lib/checkout-payment-snapshot': {persistSnapshotForCheckout:async()=>{}}, '@/lib/medusa-promo': {}, '@/lib/wallet-ledger': {},
+    '@/lib/checkout-payment-snapshot': { persistSnapshotForCheckout: async () => {
+      if (recoveryFails) throw new Error('Recovery storage unavailable');
+    } }, '@/lib/medusa-promo': {}, '@/lib/wallet-ledger': {},
     '@/lib/customer-affiliate-coins': {}, '@/lib/payment-reliability': {}, '@/lib/oweg10': {},
     '@/lib/order-discount': { syncOrderTaxInclusivePricing: async () => {} },
     '@/lib/shipping-rules': { calculateStatewiseShipping: () => 50 },
@@ -72,7 +74,7 @@ function fixture(env, initialSettings = {}, { draftStatus = 200, sessionStatus =
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     });
     vm.runInNewContext(outputText, {
-      exports, process: { env }, Date: { now: () => now }, Headers,
+      exports, process: { env }, Date: { now: () => now }, Headers, performance,
       fetch: async url => {
         if (url.endsWith('/store/carts')) {
           calls.temporaryCarts++;
@@ -86,7 +88,7 @@ function fixture(env, initialSettings = {}, { draftStatus = 200, sessionStatus =
         }
         if (url.endsWith('/store/flash-sale/products')) return Response.json({});
         if (url.endsWith('/store/catalog-offers/select')) {
-          return Response.json({ selections: [{ original_variant_id: 'variant_fixture', variant_id: 'variant_fixture' }] });
+          return Response.json({ selections: [{ original_variant_id: 'variant_fixture', variant_id: 'variant_fixture' }] }, { status: sellerStatus });
         }
         throw new Error('Unexpected upstream request');
       },
@@ -143,6 +145,11 @@ test('COD and Razorpay can prepare drafts with the controller disabled', async (
   const onlineDraft = await online.json();
   assert.equal(onlineDraft.draft, true);
   assert.equal(onlineDraft.total, 249);
+  assert.equal(onlineDraft.razorpay?.orderId, 'rzp_fixture');
+  const timings = online.headers.get('Server-Timing');
+  for (const phase of ['session', 'draft', 'gateway', 'tax', 'gateway_binding', 'recovery', 'stock_hold']) {
+    assert.match(timings, new RegExp(phase + ';dur=[0-9.]+'));
+  }
   assert.equal(f.calls.gateway, 1);
   assert.equal(f.calls.temporaryCarts, 1);
   assert.equal(f.calls.pools, 0);
@@ -158,6 +165,26 @@ test('Razorpay withholds payment details on stock conflict for both cart and Buy
     assert.equal(data.code, 'stock_unavailable');
     assert.equal(data.razorpay, undefined);
   }
+});
+
+test('checkout withholds gateway details if recovery setup fails', async () => {
+  const f = fixture({ NODE_ENV: 'production', DATABASE_URL: 'mock://commerce', MEDUSA_REGION_ID: 'reg_fixture' }, {}, { recoveryFails: true });
+  const response = await f.draft('razorpay');
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).razorpay, undefined);
+  assert.equal(f.calls.gateway, 1);
+  assert.equal(f.calls.stockHolds, 0);
+  assert.match(response.headers.get('Server-Timing'), /recovery;dur=/);
+});
+
+test('stale seller checkout stops before creating a draft or gateway order', async () => {
+  const f = fixture({ NODE_ENV: 'production', DATABASE_URL: 'mock://commerce', MEDUSA_REGION_ID: 'reg_fixture' }, {}, { sellerStatus: 409 });
+  const response = await f.draft('razorpay');
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /price changed/);
+  assert.equal(f.calls.drafts, 0);
+  assert.equal(f.calls.gateway, 0);
+  assert.equal(f.calls.stockHolds, 0);
 });
 
 test('maintenance blocks before a cart read or order write', async () => {
