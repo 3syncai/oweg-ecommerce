@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Clock3, Copy, Loader2, MapPin, Package, ShieldCheck, ShoppingBag, Sparkles, TriangleAlert } from "lucide-react";
 import { confirmationOrderHref } from "@/lib/checkout-confirmation";
@@ -43,6 +43,15 @@ export function OrderConfirmation({ order, orderId, complete, failed, cod, payme
   onRefresh: () => void;
 }) {
   const [copyMessage, setCopyMessage] = useState("");
+  const [shortWaitElapsed, setShortWaitElapsed] = useState(false);
+  const pendingOnline = Boolean(orderId) && !complete && !failed && !cod;
+  const backgroundConfirmation = pendingOnline && shortWaitElapsed;
+
+  useEffect(() => {
+    if (!pendingOnline || shortWaitElapsed) return;
+    const timer = setTimeout(() => setShortWaitElapsed(true), 3000);
+    return () => clearTimeout(timer);
+  }, [pendingOnline, shortWaitElapsed]);
   const address = order?.shipping_address;
   const text = (key: string) => typeof address?.[key] === "string" ? String(address[key]).trim() : "";
   const name = [text("first_name"), text("last_name")].filter(Boolean).join(" ");
@@ -50,7 +59,7 @@ export function OrderConfirmation({ order, orderId, complete, failed, cod, payme
   const amount = total === undefined ? "—" : formatOrderCurrency(total, order?.currency_code);
   const itemCount = order?.items?.reduce((sum, item) => sum + item.quantity, 0);
   const label = failed ? "Confirmation delayed" : complete ? "Order confirmed" : paymentReceived || cod ? "Confirming your order" : "Payment verification";
-  const Icon = failed ? TriangleAlert : complete ? Check : Loader2;
+  const Icon = failed ? TriangleAlert : complete ? Check : backgroundConfirmation ? Clock3 : Loader2;
   const totals = order?.display_totals;
   const breakdown = [
     ["Items subtotal", totals?.itemsSubtotal], ["Shipping", totals?.shipping],
@@ -63,12 +72,17 @@ export function OrderConfirmation({ order, orderId, complete, failed, cod, payme
       <div className="mx-auto max-w-6xl">
         <div className="mb-7 flex flex-col gap-4 sm:mb-9 sm:flex-row sm:items-center sm:gap-5" role="status" aria-live="polite">
           <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ${failed ? "bg-amber-100 text-amber-700" : complete ? "bg-[var(--oweg-green)] text-[var(--oweg-ink)] shadow-lg shadow-[var(--oweg-surface-tint)]" : "bg-[var(--oweg-surface-tint)] text-[var(--oweg-ink)]"}`}>
-            <Icon className={`h-8 w-8 ${failed ? "" : complete ? "oweg-confirmed-check" : "motion-safe:animate-spin"}`} aria-hidden />
+            <Icon className={`h-8 w-8 ${failed ? "" : complete ? "oweg-confirmed-check" : backgroundConfirmation ? "" : "motion-safe:animate-spin"}`} aria-hidden />
           </div>
           <div className="min-w-0">
             <p className={`mb-1 text-xs font-semibold uppercase tracking-[0.16em] ${failed ? "text-amber-700" : "text-[var(--oweg-ink-soft)]"}`}>{label}</p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{failed ? "Let’s check your order" : complete ? "Thank you for your order!" : paymentReceived ? "Payment received" : cod ? "Confirming your order" : "Checking your payment"}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{message}</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{backgroundConfirmation
+              ? paymentReceived
+                ? "We’re finishing your order. You can leave this page and check My Orders later. Please don’t pay again."
+                : "We’re still verifying your payment. You can leave this page and check My Orders later. If you’ve already paid, please don’t pay again."
+              : message}</p>
+            {backgroundConfirmation && <Link href="/account/orders" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--oweg-green)] px-4 text-sm font-semibold text-[var(--oweg-ink)] hover:bg-[var(--oweg-green-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--oweg-green-dark)]">View my orders <ArrowRight className="h-4 w-4" aria-hidden /></Link>}
           </div>
         </div>
 
@@ -110,11 +124,11 @@ export function OrderConfirmation({ order, orderId, complete, failed, cod, payme
               <div className="mt-5 flex items-center justify-between gap-3 text-sm"><span className="text-slate-500">Payment</span><span className="text-right font-medium">{cod ? "Cash on delivery" : complete ? "Paid online" : paymentReceived ? "Received" : failed ? "To be verified" : "Awaiting confirmation"}</span></div>
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-5"><span className="text-sm font-medium">{cod ? "Amount to pay" : complete ? "Total paid" : "Order total"}</span><span className="text-2xl font-semibold tracking-tight">{amount}</span></div>
               {cod && <p className="mt-2 text-xs leading-5 text-slate-500">Pay when your order arrives.</p>}
-              <Link href={complete && orderId ? confirmationOrderHref(orderId) : "/account/orders"} className="mt-6 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--oweg-green)] px-4 text-sm font-semibold text-[var(--oweg-ink)] transition-colors hover:bg-[var(--oweg-green-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--oweg-green-dark)]">{complete ? "View this order" : "View my orders"} <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              {!backgroundConfirmation && <Link href={complete && orderId ? confirmationOrderHref(orderId) : "/account/orders"} className="mt-6 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--oweg-green)] px-4 text-sm font-semibold text-[var(--oweg-ink)] transition-colors hover:bg-[var(--oweg-green-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--oweg-green-dark)]">{complete ? "View this order" : "View my orders"} <ArrowRight className="h-4 w-4" aria-hidden /></Link>}
               {complete && <p className="mt-3 text-xs leading-5 text-slate-500">Tracking updates will appear in your order details after dispatch.</p>}
               {failed && <Link href="/contact" className="mt-3 block py-2 text-center text-sm underline">Contact support</Link>}
               <Link href="/" className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-medium transition-colors hover:border-[var(--oweg-green)] hover:bg-[var(--oweg-surface-tint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--oweg-green-dark)]"><ShoppingBag className="h-4 w-4" aria-hidden /> Continue shopping</Link>
-              {!complete && orderId && <button type="button" onClick={onRefresh} disabled={loading} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-[var(--oweg-ink-soft)] disabled:text-slate-500">{loading ? <><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Checking order…</> : "Check order status"}</button>}
+              {!complete && orderId && <button type="button" onClick={onRefresh} disabled={loading} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-[var(--oweg-ink-soft)] disabled:text-slate-500">{loading ? <>{!backgroundConfirmation && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />} Checking order…</> : "Check order status"}</button>}
             </section>
             {!!addressLines.length && <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6" aria-labelledby="delivery-address"><h2 id="delivery-address" className="flex items-center gap-2 text-sm font-semibold"><MapPin className="h-4 w-4 text-[var(--oweg-green-dark)]" aria-hidden /> Delivery address</h2><address className="mt-3 break-words text-sm not-italic leading-6 text-slate-600">{name && <p className="font-medium text-slate-900">{name}</p>}{addressLines.map((line, index) => <p key={index}>{line}</p>)}</address></section>}
             {complete && coins !== null && coins > 0 && <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5"><Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden /><div><p className="text-sm font-semibold text-amber-950">Estimated reward: {coins.toFixed(0)} OWEG coins</p><p className="mt-1 text-xs leading-5 text-amber-800">Credited after eligible delivery · 1 coin = ₹1 off a future order, within redemption limits</p></div></div>}

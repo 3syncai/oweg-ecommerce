@@ -73,8 +73,13 @@ async function main() {
   }
   const { recordCaptureAtomically, stampCheckoutFailure } = load('src/lib/payment-capture-transaction.ts');
   await test('all payment records, accounting and totals commit together', async () => {
-    await fixture('success'); await recordCaptureAtomically(pool, { ...input('success'), reconciledAt: '2026-10-17T12:00:00.000Z' });
-    assert.equal((await pool.query('SELECT metadata FROM "order" WHERE id=$1', ['success'])).rows[0].metadata.razorpay_reconciled_at, '2026-10-17T12:00:00.000Z');
+    await fixture('success');
+    await pool.query('UPDATE "order" SET metadata=metadata||$2::jsonb WHERE id=$1', ['success', JSON.stringify({ cod_status: 'pending', cod_post_process_done: false })]);
+    await recordCaptureAtomically(pool, { ...input('success'), reconciledAt: '2026-10-17T12:00:00.000Z' });
+    const { metadata } = (await pool.query('SELECT metadata FROM "order" WHERE id=$1', ['success'])).rows[0];
+    assert.equal(metadata.razorpay_reconciled_at, '2026-10-17T12:00:00.000Z');
+    assert.equal(metadata.cod_status, null);
+    assert.equal(metadata.cod_post_process_done, null);
     assert.match((await pool.query('SELECT id FROM payment')).rows[0].id,/^pay_/);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM capture')).rows[0].n,1);
     assert.equal(await count('payment', 'success'), 1); assert.equal(await count('order_transaction', 'success'), 1);
