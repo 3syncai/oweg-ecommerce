@@ -119,11 +119,13 @@ export async function buildCheckoutSnapshotFromOrderId(
   let order: Record<string, unknown> | null = null;
 
   // Prefer draft endpoint — /admin/orders often omits email/customer_id for drafts.
-  const draftRes = await getDraftOrderById(medusaOrderId);
+  const [draftRes, orderRes] = await Promise.all([
+    getDraftOrderById(medusaOrderId),
+    getOrderById(medusaOrderId),
+  ]);
   if (draftRes.ok && draftRes.data) {
     order = extractCheckoutOrder(draftRes.data) as Record<string, unknown> | null;
   }
-  const orderRes = await getOrderById(medusaOrderId);
   const fromOrder =
     orderRes.ok && orderRes.data
       ? (extractCheckoutOrder(orderRes.data) as Record<string, unknown> | null)

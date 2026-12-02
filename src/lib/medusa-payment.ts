@@ -9,12 +9,16 @@ function createPaymentPool(): Pool {
     if (!process.env.DATABASE_URL) {
         throw new Error("DATABASE_URL not configured");
     }
-    return new Pool({
+    const pool = new Pool({
         connectionString: process.env.DATABASE_URL,
+        max: 4,
+        connectionTimeoutMillis: 5_000,
         ssl: process.env.DATABASE_URL.includes("amazonaws.com")
             ? { rejectUnauthorized: false }
             : undefined,
     });
+    pool.on("error", () => console.error("Idle payment database connection closed"));
+    return pool;
 }
 
 let sharedCapturePool: Pool | null = null;
@@ -24,7 +28,7 @@ function capturePool(): Pool {
 }
 
 async function withOrderRepairLock(orderId:string, task:(client:PoolClient)=>Promise<{success:boolean;error?:string;itemTitle?:string}>, checkout=false, clearStockPending=false) {
- const pool=createPaymentPool(),client=await pool.connect();
+ const client=await capturePool().connect();
  try {await client.query("BEGIN");await client.query("SET LOCAL lock_timeout='10s'");
    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",["order-payment:"+orderId]);
    const order=(await client.query('SELECT id,status,metadata,is_draft_order FROM "order" WHERE id=$1 FOR UPDATE',[orderId])).rows[0];
@@ -41,7 +45,7 @@ async function withOrderRepairLock(orderId:string, task:(client:PoolClient)=>Pro
    }
    await client.query(result.success?"COMMIT":"ROLLBACK");return result;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);return {success:false,error:error instanceof Error?error.message:"order_repair_failed"};}
- finally{client.release();await pool.end();}
+ finally{client.release();}
 }
 
 /**

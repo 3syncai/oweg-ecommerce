@@ -7,7 +7,7 @@ function load(file, deps) {
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText, { exports, require: name => name in deps ? deps[name] : require(name),
-    process: { env: { DATABASE_URL: 'postgres://local-test' } }, console, performance });
+    process: { env: { DATABASE_URL: 'postgres://local-test' } }, console, performance, Date });
   return exports;
 }
 const next = { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200, headers: options.headers || {} }) } };
@@ -70,9 +70,20 @@ async function test(name, run) { await run(); results.push({ name, result: 'PASS
     assert.ok(responses.every(r => r.status === 200));
     assert.equal(orderReads - before.orderReads, 3); assert.equal(customerReads - before.customerReads, 3); assert.equal(gatewayReads - before.gatewayReads, 3); assert.equal(writes - before.writes, 3);
   });
-  let pools = 0, dbReads = 0, ends = 0;
+  let pools = 0, dbReads = 0, ends = 0, released = 0;
   const payments = load('src/lib/medusa-payment.ts', {
-    pg: { Pool: class { constructor() { pools++; } async query(sql) { dbReads++; return { rows: sql.includes('order_summary') ? [{ totals: { current_order_total: 100 } }] : [{ metadata: { razorpay_amount_minor: 10000 } }] }; } async end() { ends++; } } },
+    pg: { Pool: class {
+      constructor(options) { pools++; assert.equal(options.max, 4); }
+      on() {}
+      async query(sql) { dbReads++; return { rows: sql.includes('order_summary') ? [{ totals: { current_order_total: 100 } }] : [{ metadata: { razorpay_amount_minor: 10000 } }] }; }
+      async connect() {
+        return {
+          query: async sql => ({ rowCount: 1, rows: sql.includes('FOR UPDATE') ? [{ id: 'order_test', status: 'pending', metadata: {} }] : [{ id: 'shipping' }] }),
+          release() { released++; },
+        };
+      }
+      async end() { ends++; }
+    } },
     '@/lib/payment-capture-transaction': { recordCaptureAtomically: async () => ({ ok: true }) },
     '@/lib/payment-reliability': { enqueuePaymentWork: async () => {} },
   });
@@ -81,6 +92,44 @@ async function test(name, run) { await run(); results.push({ name, result: 'PASS
     await payments.finalizeRazorpayOrderPayment({ orderId: 'order_test' });
     await payments.finalizeRazorpayOrderPayment({ orderId: 'order_test' });
     assert.equal(pools, 1); assert.equal(dbReads, 0); assert.equal(ends, 0);
+  });
+  await test('readiness reuses the capture pool and releases each transaction client', async () => {
+    assert.equal((await payments.ensureOrderShippingMethod('order_test')).success, true);
+    assert.equal((await payments.ensureOrderShippingMethod('order_test')).success, true);
+    assert.equal(pools, 1);
+    assert.equal(released, 2);
+    assert.equal(ends, 0);
+  });
+  await test('snapshot reads overlap and preserve draft identity plus order metadata', async () => {
+    let releaseDraft;
+    const draftRead = new Promise(resolve => { releaseDraft = resolve; });
+    let orderReadStarted = false;
+    const snapshot = load('src/lib/checkout-payment-snapshot.ts', {
+      './bounded-pool': {}, '@/lib/payment-reliability': {}, '@/lib/wallet-ledger': {}, '@/lib/storefront-db': {},
+      '@/lib/checkout-order': { extractCheckoutOrder: payload => payload.order },
+      '@/lib/medusa-admin': {
+        getDraftOrderById: () => draftRead,
+        getOrderById: async () => {
+          orderReadStarted = true;
+          return { ok: true, data: { order: { total: 100, metadata: { prices_tax_inclusive: true } } } };
+        },
+      },
+    });
+    const pending = snapshot.buildCheckoutSnapshotFromOrderId('order_test', { razorpay_order_id: 'gateway_order' });
+    const concurrent = orderReadStarted;
+    releaseDraft({ ok: true, data: { order: {
+      customer_id: 'owner', metadata: { payment_method: 'razorpay' },
+      items: [{ variant_id: 'seller_variant', quantity: 2, unit_price: 50 }],
+    } } });
+    const saved = await pending;
+    assert.equal(concurrent, true);
+    assert.equal(saved.customer_id, 'owner');
+    assert.equal(saved.razorpay_order_id, 'gateway_order');
+    assert.equal(saved.total_rupees, 100);
+    assert.equal(saved.items[0].variant_id, 'seller_variant');
+    assert.equal(saved.items[0].quantity, 2);
+    assert.equal(saved.metadata.prices_tax_inclusive, true);
+    assert.equal(saved.metadata.payment_method, 'razorpay');
   });
   await test('missing preloaded amount falls back to authoritative order summary', async () => {
     assert.equal(await payments.resolveOrderPayableAmountMinor('order_test', {}), 10000); assert.equal(dbReads, 1);

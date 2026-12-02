@@ -295,6 +295,16 @@ export async function POST(req: Request) {
   let oweg10CustomerId: string | null = null;
   let oweg10Consumed = false;
   let stage = "request";
+  const timings: string[] = [];
+  async function measure<T>(name: string, run: () => Promise<T>) {
+    const start = performance.now();
+    try {
+      return await run();
+    } finally {
+      timings.push(name + ";dur=" + (performance.now() - start).toFixed(1));
+    }
+  }
+  const timingHeaders = () => ({ "Server-Timing": timings.join(", "), "Cache-Control": "no-store" });
   try {
     // parse body safely
     const body = (await req.json().catch(() => ({}))) as DraftRequestBody;
@@ -309,7 +319,7 @@ export async function POST(req: Request) {
     const cookieStore = await cookies();
     const cookieHeader = headerList.get("cookie") || undefined;
     stage = "customer_session";
-    const authCustomer = await getAuthenticatedCustomer(cookieHeader);
+    const authCustomer = await measure("session", () => getAuthenticatedCustomer(cookieHeader));
     if (typeof authCustomer?.id !== "string" || !authCustomer.id) {
       return NextResponse.json({ error: "Please sign in to checkout." }, { status: 401 });
     }
@@ -607,7 +617,7 @@ export async function POST(req: Request) {
     };
 
     stage = "medusa_draft";
-    const draftRes = await createDraftOrder(payload);
+    const draftRes = await measure("draft", () => createDraftOrder(payload));
     if (!draftRes.ok || !draftRes.data) {
       if (oweg10ReservationToken && oweg10CustomerId) {
         await releaseOweg10Reservation(oweg10CustomerId, oweg10ReservationToken).catch(() => undefined);
@@ -654,12 +664,12 @@ export async function POST(req: Request) {
     // Gateway order creation depends on the validated quote, not on the tax
     // summary write. Run both while the draft already exists.
     const pendingRazorpayOrder = paymentMethod === "razorpay" && finalTotal > 0
-      ? createRazorpayOrder({
+      ? measure("gateway", () => createRazorpayOrder({
           amount: finalTotal,
           currency: (medusaCurrency || "inr").toString().toUpperCase(),
           receipt: medusaOrderId,
           notes: { medusa_order_id: medusaOrderId },
-        }, { amountIsPaise: false }).then(
+        }, { amountIsPaise: false })).then(
           (order) => ({ order, error: null as unknown }),
           (error: unknown) => ({ order: null, error })
         )
@@ -683,13 +693,13 @@ export async function POST(req: Request) {
     }
 
     try {
-      await syncOrderTaxInclusivePricing(medusaOrderId, {
+      await measure("tax", () => syncOrderTaxInclusivePricing(medusaOrderId, {
         expectedGrandTotal: finalTotal,
         shippingRupees: shippingCharge,
         coinDiscountRupees,
         oweg10DiscountRupees,
         promoDiscountRupees,
-      });
+      }));
     } catch (taxErr) {
       console.warn("Failed to sync tax-inclusive pricing on draft order:", taxErr);
     }
@@ -804,17 +814,19 @@ export async function POST(req: Request) {
         if (!prepared?.order) throw prepared?.error || new Error("Payment order was not prepared");
         const rzpOrder = prepared.order;
 
-        await updateCheckoutOrderMetadata(medusaOrderId, !converted, {
+        await measure("gateway_binding", () => updateCheckoutOrderMetadata(medusaOrderId, !converted, {
           razorpay_order_id: rzpOrder.id,
           razorpay_payment_status: "created",
           checkout_status: "awaiting_payment",
+        }));
+
+        await measure("recovery", async () => {
+          const { persistSnapshotForCheckout } = await import("@/lib/checkout-payment-snapshot");
+          await persistSnapshotForCheckout(medusaOrderId, rzpOrder.id);
         });
 
-        const { persistSnapshotForCheckout } = await import("@/lib/checkout-payment-snapshot");
-        await persistSnapshotForCheckout(medusaOrderId, rzpOrder.id);
-
-        const stockIssue = await checkoutStockIssue(medusaOrderId);
-        if (stockIssue) return NextResponse.json(stockIssue, { status: stockIssue.status });
+        const stockIssue = await measure("stock_hold", () => checkoutStockIssue(medusaOrderId));
+        if (stockIssue) return NextResponse.json(stockIssue, { status: stockIssue.status, headers: timingHeaders() });
 
         razorpay = {
           orderId: rzpOrder.id,
@@ -839,7 +851,7 @@ export async function POST(req: Request) {
       promoDiscountApplied: promoDiscountRupees,
       promoCodeApplied: promoCodeApplied,
       razorpay,
-    });
+    }, { headers: timingHeaders() });
   } catch (err) {
     if (oweg10ReservationToken && oweg10CustomerId && !oweg10Consumed) {
       await releaseOweg10Reservation(oweg10CustomerId, oweg10ReservationToken).catch((releaseErr) => {
