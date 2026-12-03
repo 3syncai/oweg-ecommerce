@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { requireVendorAuth } from "../../_lib/guards"
 import { boundedUpload } from "../../../../lib/bounded-upload"
+import { resolveUploadType, matchesMagicBytes } from "../../../../lib/upload-file-type"
 import * as path from "path"
 import { randomUUID } from "node:crypto"
 import { S3Client } from "@aws-sdk/client-s3"
@@ -130,6 +131,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     // Store file data temporarily until all fields are parsed
     interface PendingFile {
       buffer: Buffer
+      detected: { extension: string; contentType: string }
       info: { filename: string; encoding: string; mimeType: string }
       name: string
     }
@@ -163,6 +165,13 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
           file.resume() // Drain the stream
           return
         }
+
+        const detected = resolveUploadType(info.filename, info.mimeType, ["video"])
+        if (!detected) {
+          console.error(`❌ Rejected video upload with unsupported extension/type: ${info.filename}`)
+          file.resume()
+          return
+        }
         
         // Buffer file chunks as they arrive
         const fileChunks: Buffer[] = []
@@ -172,8 +181,14 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         
         file.on("end", () => {
           // Store buffered file data until all fields are parsed
+          const buffer = Buffer.concat(fileChunks)
+          if (!matchesMagicBytes(buffer, detected.contentType)) {
+            console.error("❌ Rejected video upload: content does not match declared type")
+            return
+          }
           pendingFiles.push({
-            buffer: Buffer.concat(fileChunks),
+            buffer,
+            detected,
             info,
             name,
           })
@@ -212,7 +227,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
           pendingUploads++
           
           const filename = (pendingFile.info.filename || "file").replace(/[^a-zA-Z0-9._-]/g, "_")
-          const extension = path.extname(filename) || '.mp4'
+          const extension = pendingFile.detected.extension
           const uniqueId = randomUUID().substring(0, 8)
           const videoFilename = `${uniqueId}${extension}`
           
@@ -242,7 +257,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
                 Bucket: s3Bucket,
                 Key: s3Key,
                 Body: pendingFile.buffer,
-                ContentType: pendingFile.info.mimeType || "video/mp4",
+                ContentType: pendingFile.detected.contentType,
               },
             })
             
@@ -355,7 +370,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       name: error?.name,
       code: error?.code,
     })
-    return res.status([413, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
+    return res.status([413, 415, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
       message: "Failed to upload videos",
       error: error.message || "Unknown error",
     })

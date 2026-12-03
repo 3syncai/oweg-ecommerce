@@ -21,7 +21,7 @@ class AffiliateModuleService extends MedusaService({
     }
 
     // Hash password
-    const password_hash = await bcrypt.hash(input.password, 10)
+    const password_hash = await bcrypt.hash(input.password, 12)
 
     // Create affiliate admin
     return await this.createAffiliateAdmins({
@@ -111,7 +111,7 @@ class AffiliateModuleService extends MedusaService({
     }
 
     // Hash password
-    const password_hash = await bcrypt.hash(input.password, 10)
+    const password_hash = await bcrypt.hash(input.password, 12)
 
     // Generate unique referral code: OWEG{USERNAME}{5DIGITRANDOM}
     const generateReferralCode = async (): Promise<string> => {

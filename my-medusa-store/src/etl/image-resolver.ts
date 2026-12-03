@@ -100,14 +100,14 @@ const getExt = (url: string): string => {
 const headOk = async (url: string): Promise<boolean> => {
   try {
     const response = await http.head(url);
-    if (!/^image\//i.test(response.headers["content-type"] ?? "")) {
+    if (!/^image\//i.test(String(response.headers["content-type"] ?? ""))) {
       return false;
     }
     return true;
   } catch (error) {
     try {
       const response = await http.get(url, { headers: { Range: "bytes=0-0" } });
-      return /^image\//i.test(response.headers["content-type"] ?? "");
+      return /^image\//i.test(String(response.headers["content-type"] ?? ""));
     } catch (innerError) {
       void logger.debug({
         step: "image",
