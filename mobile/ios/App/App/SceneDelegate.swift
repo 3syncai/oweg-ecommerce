@@ -10,7 +10,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         // Main.storyboard is loaded via UIApplicationSceneManifest.
-        guard let _ = scene as? UIWindowScene else { return }
+        guard let windowScene = scene as? UIWindowScene else { return }
+
+        // Live App Store maintenance: replace Capacitor WebView entirely.
+        if AppMaintenanceConfig.isEnabled {
+            let window = self.window ?? UIWindow(windowScene: windowScene)
+            window.rootViewController = MaintenanceViewController()
+            window.makeKeyAndVisible()
+            self.window = window
+            return
+        }
 
         for context in connectionOptions.urlContexts {
             _ = ApplicationDelegateProxy.shared.application(
