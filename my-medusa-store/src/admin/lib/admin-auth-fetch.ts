@@ -36,7 +36,7 @@ function shouldAttachAdminAuth(url: string): boolean {
   } catch {
     /* ignore */
   }
-  return /api\.oweg\.itshover\.com/i.test(url)
+  return /api\.oweg\.in/i.test(url)
 }
 
 function resolveAdminUrl(url: string): string {
@@ -50,7 +50,7 @@ function resolveAdminUrl(url: string): string {
 }
 
 /**
- * Cross-origin admin (Vercel → api.oweg.itshover.com) cannot rely on session
+ * Cross-origin admin (Vercel → api.oweg.in) cannot rely on session
  * cookies. Attach the JWT and send /admin|/auth calls to the real API host.
  */
 export function installAdminAuthFetch(): void {
