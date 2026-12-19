@@ -3,6 +3,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { AFFILIATE_MODULE } from "../../../../modules/affiliate"
 import AffiliateModuleService from "../../../../modules/affiliate/service"
 import { Client } from "pg"
+import { verifyAffiliateToken } from "../../_lib/token"
 import { setAllowlistedCors } from "../../../../lib/store-cors-allowlist"
 
 function setCorsHeaders(res: MedusaResponse, req?: MedusaRequest) {
@@ -16,6 +17,13 @@ export async function OPTIONS(req: MedusaRequest, res: MedusaResponse) {
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
     setCorsHeaders(res, req)
+
+    // Commission rates are business data: require a valid affiliate session.
+    const authHeader = req.headers.authorization
+    const claims = authHeader?.startsWith("Bearer ") ? verifyAffiliateToken(authHeader.substring(7)) : null
+    if (!claims) {
+        return res.status(401).json({ message: "Unauthorized" })
+    }
 
     try {
         const productModuleService = req.scope.resolve(Modules.PRODUCT)

@@ -1,11 +1,10 @@
+import { getJwtSecret } from "./jwt-secret"
 import { createHmac, timingSafeEqual } from "node:crypto"
 
 const TTL_SECONDS = 15 * 60
 
 function secret(): string {
-  const value = process.env.JWT_SECRET?.trim()
-  if (!value) throw new Error("JWT_SECRET is required for vendor signup upload tokens")
-  return value
+  return getJwtSecret("vendor signup upload tokens")
 }
 
 export function issueVendorSignupUploadToken(): { token: string; expires_at: string } {

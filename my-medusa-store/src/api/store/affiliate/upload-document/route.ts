@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3"
 import { boundedUpload } from "../../../../lib/bounded-upload"
+import { resolveUploadType, matchesMagicBytes, unsupportedFileError } from "../../../..//lib/upload-file-type"
 import { setAllowlistedCors } from "../../../../lib/store-cors-allowlist"
 import path from "path"
 import { randomUUID } from "crypto"
@@ -104,8 +105,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         fileCount++
         pendingUploads++
 
+        const detected = resolveUploadType(info.filename, info.mimeType, ["image", "pdf"])
+        if (!detected) {
+          file.resume()
+          pendingUploads--
+          if (!resolved) {
+            resolved = true
+            clearTimeout(timeout)
+            reject(unsupportedFileError())
+          }
+          return
+        }
         const filename = (info.filename || "file").replace(/[^a-zA-Z0-9._-]/g, "_")
-        const extension = path.extname(filename) || '.png'
+        const extension = detected.extension
         const uniqueId = randomUUID().substring(0, 8)
         const imageFilename = `${uniqueId}${extension}`
 
@@ -124,13 +136,14 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         file.on("end", async () => {
           try {
             const fileBuffer = Buffer.concat(fileChunks)
+            if (!matchesMagicBytes(fileBuffer, detected.contentType)) throw unsupportedFileError()
 
             // Upload to S3
             const command = new PutObjectCommand({
               Bucket: s3Bucket,
               Key: s3Key,
               Body: fileBuffer,
-              ContentType: info.mimeType || "image/png",
+              ContentType: detected.contentType,
             })
 
             await s3Client.send(command)
@@ -196,7 +209,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     })
   } catch (error: any) {
     console.error("Document upload error:", error)
-    return res.status([413, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
+    return res.status([413, 415, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
       message: "Failed to upload documents",
       error: error?.message || String(error),
     })

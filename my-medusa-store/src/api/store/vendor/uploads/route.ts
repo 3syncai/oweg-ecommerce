@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3"
 import { boundedUpload } from "../../../../lib/bounded-upload"
+import { resolveUploadType, matchesMagicBytes, unsupportedFileError } from "../../../../lib/upload-file-type"
 import { setAllowlistedCors } from "../../../../lib/store-cors-allowlist"
 import { verifyVendorSignupUploadToken } from "../../../../lib/vendor-signup-upload-token"
 import path from "path"
@@ -219,8 +220,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
           fileCount++
           pendingUploads++
 
+          const detected = resolveUploadType(info.filename, info.mimeType, ["image", "pdf"])
+          if (!detected) {
+            file.resume()
+            pendingUploads--
+            if (!resolved) {
+              resolved = true
+              clearTimeout(timeout)
+              reject(unsupportedFileError())
+            }
+            return
+          }
           const filename = (info.filename || "file").replace(/[^a-zA-Z0-9._-]/g, "_")
-          const extension = path.extname(filename) || ""
+          const extension = detected.extension
           const uniqueId = randomUUID().substring(0, 8)
           const storedFilename = `${uniqueId}${extension}`
 
@@ -248,12 +260,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
                 })
               }
               const fileBuffer = Buffer.concat(fileChunks)
+              if (!matchesMagicBytes(fileBuffer, detected.contentType)) throw unsupportedFileError()
 
               const command = new PutObjectCommand({
                 Bucket: s3Bucket,
                 Key: s3Key,
                 Body: fileBuffer,
-                ContentType: info.mimeType || "application/octet-stream",
+                ContentType: detected.contentType,
               })
 
               await s3Client.send(command)

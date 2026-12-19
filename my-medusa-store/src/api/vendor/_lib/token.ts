@@ -1,14 +1,9 @@
+import { getJwtSecret } from "../../../lib/jwt-secret"
 import crypto from "crypto"
 import { getSharedDbPool } from "../../../lib/db-pool"
 
 function getSecret(): string {
-  const secret = process.env.JWT_SECRET?.trim()
-  if (!secret) {
-    throw new Error(
-      "JWT_SECRET is required — refusing to sign/verify vendor tokens with a default secret"
-    )
-  }
-  return secret
+  return getJwtSecret("vendor tokens")
 }
 
 export type VendorClaims = {
