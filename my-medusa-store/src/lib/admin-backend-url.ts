@@ -1,5 +1,5 @@
 /** Production Medusa API origin. Admin must call this directly — not via Vercel /api rewrites. */
-export const PRODUCTION_MEDUSA_API_ORIGIN = "https://api.oweg.itshover.com"
+export const PRODUCTION_MEDUSA_API_ORIGIN = "https://api.oweg.in"
 
 /**
  * Reject same-origin / Vercel proxy backends. Those rewrite through Vercel to
