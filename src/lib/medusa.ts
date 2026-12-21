@@ -430,6 +430,7 @@ export type MegaMenuBanner = {
   alt_text?: string;
   open_in_new_tab?: boolean;
   priority?: number;
+  updated_at?: string;
 };
 
 export async function fetchMegaMenuBanners(
