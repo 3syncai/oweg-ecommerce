@@ -14,6 +14,7 @@ import {
   FileText,
   Package,
   PackageCheck,
+  Printer,
   RefreshCw,
   Search,
   Star,
@@ -50,7 +51,7 @@ type VendorWorkflow = {
   easy_courier_id?: number | null
   easy_courier_partner?: string | null
   easy_courier_rate?: number | null
-  easy_booking_status?: "intent" | "awaiting_admin" | "booked" | null
+  easy_booking_status?: "intent" | "awaiting_admin" | "booked" | "cancelled" | null
   admin_booked_at?: string | null
   tracking_number?: string | null
   tracking_url?: string | null
@@ -67,10 +68,28 @@ type VendorWorkflow = {
   rtd_at?: string
 }
 
+function isEasyShipBooked(workflow?: VendorWorkflow | null) {
+  if (!workflow || workflow.shipping_method !== "easy") return false
+  if (workflow.easy_booking_status === "cancelled") return false
+  const awb = String(workflow.shiprocket_awb || workflow.tracking_number || "").trim()
+  if (!awb) return false
+  return workflow.easy_booking_status === "booked" || Boolean(workflow.admin_booked_at) || Boolean(workflow.shiprocket_awb)
+}
+
 function easyProviderLabel(workflow?: VendorWorkflow | null) {
   const provider = String(workflow?.shipping_provider || "").toLowerCase()
   if (provider === "itl") return "ITL"
   if (provider === "shiprocket") return "Shiprocket"
+  const knownProviders: Record<string, string> = {
+    ekart: "Ekart",
+    envia: "Envia",
+    dtdc: "DTDC",
+    shadowfax: "Shadowfax",
+    velocity: "Velocity",
+    xpressbees: "Xpressbees",
+  }
+  if (knownProviders[provider]) return knownProviders[provider]
+  if (provider) return provider.toUpperCase()
   const awb = String(workflow?.shiprocket_awb || workflow?.tracking_number || "")
   if (/^ITL-/i.test(awb)) return "ITL"
   if (awb) return "Shiprocket"
@@ -665,6 +684,66 @@ const VendorOrdersContent = () => {
     }
   }
 
+  const downloadPackingLabel = async (order: VendorOrder) => {
+    if (!isEasyShipBooked(order.vendor_workflow)) {
+      setError("Packing label is not available until the admin books this packet")
+      return
+    }
+    setProcessing(`label:${order.id}`)
+    setError(null)
+    try {
+      const { blob, filename } = await vendorOrdersApi.downloadPackingLabel(order.id)
+      if (!(blob instanceof Blob) || blob.size < 64) {
+        throw new Error("Packing label PDF was empty — try again")
+      }
+      const header = new Uint8Array(await blob.slice(0, 1024).arrayBuffer())
+      if (!new TextDecoder("latin1").decode(header).includes("%PDF-")) {
+        throw new Error("The courier platform did not return a packing label PDF — try again")
+      }
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = filename || `Packing-Label-${order.display_id || order.id}.pdf`
+      link.rel = "noopener"
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+    } catch (e: any) {
+      setError(e?.message || "Failed to download packing label")
+    } finally {
+      setProcessing(null)
+    }
+  }
+
+  const packingLabelButton = (order: VendorOrder) => {
+    const workflow = order.vendor_workflow || {}
+    if (workflow.shipping_method !== "easy") return null
+    const booked = isEasyShipBooked(workflow)
+    const busy = processing?.endsWith(order.id)
+    return (
+      <ActionButton
+        icon={<Printer size={14} />}
+        label={
+          processing === `label:${order.id}`
+            ? "…"
+            : booked
+              ? "Packing label"
+              : "Label unavailable"
+        }
+        title={
+          booked
+            ? `Download packing label from ${easyProviderLabel(workflow)}`
+            : workflow.easy_booking_status === "cancelled"
+              ? "Packing label is not available because the courier booking was cancelled"
+              : "Packing label will be available after the admin books this packet"
+        }
+        disabled={busy || !booked}
+        onClick={() => void downloadPackingLabel(order)}
+      />
+    )
+  }
+
   const markReadyToDispatch = async (order: VendorOrder) => {
     setProcessing(`rtd:${order.id}`)
     try {
@@ -780,6 +859,7 @@ const VendorOrdersContent = () => {
                   onClick={() => void openDetails(order)}
                 />
               </div>
+              {packingLabelButton(order)}
               {hasInvoice ? (
                 <ActionButton
                   icon={<Truck size={14} />}
@@ -839,6 +919,7 @@ const VendorOrdersContent = () => {
               disabled={busy}
               onClick={() => void openDetails(order)}
             />
+            {packingLabelButton(order)}
           </div>
         )
       }
@@ -851,6 +932,15 @@ const VendorOrdersContent = () => {
               {workflow.easy_courier_partner ? ` · ${workflow.easy_courier_partner}` : ""}
               {workflow.shiprocket_awb ? ` · ${workflow.shiprocket_awb}` : ""}
             </Text>
+            <div className="grid grid-cols-2 gap-1.5">
+              <ActionButton
+                icon={<FileText size={14} />}
+                label={processing === `invoice:${order.id}` ? "…" : "Invoice"}
+                disabled={busy}
+                onClick={() => void generateInvoice(order)}
+              />
+              {packingLabelButton(order)}
+            </div>
             <ActionButton
               icon={<Truck size={14} />}
               label="Track"
@@ -898,6 +988,20 @@ const VendorOrdersContent = () => {
           <ActionButton
             icon={<Truck size={14} />}
             label="Track"
+            disabled={busy}
+            onClick={() => void openDetails(order, true)}
+          />
+        </div>
+      )
+    }
+
+    if (workflow.shipping_method === "easy") {
+      return (
+        <div className="grid w-full grid-cols-2 gap-1.5">
+          {packingLabelButton(order)}
+          <ActionButton
+            icon={<Truck size={14} />}
+            label={order.vendor_stage === "delivered" ? "Details" : "Track"}
             disabled={busy}
             onClick={() => void openDetails(order, true)}
           />
@@ -1247,6 +1351,8 @@ const VendorOrdersContent = () => {
           <DetailsModal
             order={detailOrder}
             tracking={tracking}
+            packingLabelBusy={processing === `label:${detailOrder.id}`}
+            onDownloadPackingLabel={() => void downloadPackingLabel(detailOrder)}
             onClose={() => {
               setDetailOrder(null)
               setTracking(null)
@@ -1353,12 +1459,14 @@ function ActionButton({
   disabled,
   active,
   onClick,
+  title,
 }: {
   icon: ReactNode
   label: string
   disabled?: boolean
   active?: boolean
   onClick: () => void
+  title?: string
 }) {
   return (
     <button
@@ -1372,7 +1480,7 @@ function ActionButton({
           : "border-ui-border-base/70 bg-ui-bg-base text-ui-fg-base hover:border-ui-border-strong hover:bg-ui-bg-subtle",
         disabled && "cursor-not-allowed opacity-50"
       )}
-      title={label}
+      title={title || label}
     >
       {icon}
       <span className="truncate">{label}</span>
@@ -1448,10 +1556,14 @@ function DetailsModal({
   order,
   tracking,
   onClose,
+  packingLabelBusy,
+  onDownloadPackingLabel,
 }: {
   order: VendorOrder
   tracking: any
   onClose: () => void
+  packingLabelBusy?: boolean
+  onDownloadPackingLabel?: () => void
 }) {
   const workflow = order.vendor_workflow || {}
   const currency = order.currency_code || "INR"
@@ -1764,6 +1876,38 @@ function DetailsModal({
                     : [["Packing", workflow.self_packing_info || "N/A"] as [string, string]]),
                 ]}
               />
+              {workflow.shipping_method === "easy" && !cancelled ? (
+                <div className="mt-3 space-y-1.5">
+                  <div className="w-44">
+                    <ActionButton
+                      icon={<Printer size={14} />}
+                      label={
+                        packingLabelBusy
+                          ? "…"
+                          : isEasyShipBooked(workflow)
+                            ? "Packing label"
+                            : "Label unavailable"
+                      }
+                      title={
+                        isEasyShipBooked(workflow)
+                          ? `Download packing label from ${easyProviderLabel(workflow)}`
+                          : workflow.easy_booking_status === "cancelled"
+                            ? "Packing label is not available because the courier booking was cancelled"
+                            : "Packing label will be available after the admin books this packet"
+                      }
+                      disabled={packingLabelBusy || !isEasyShipBooked(workflow)}
+                      onClick={() => onDownloadPackingLabel?.()}
+                    />
+                  </div>
+                  {!isEasyShipBooked(workflow) ? (
+                    <Text size="xsmall" className="text-ui-fg-muted">
+                      {workflow.easy_booking_status === "cancelled"
+                        ? "The courier booking was cancelled, so the packing label is not available."
+                        : "The packing label will be available after the admin books this packet."}
+                    </Text>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="space-y-5">
