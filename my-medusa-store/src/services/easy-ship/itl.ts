@@ -492,8 +492,9 @@ export class ItlProvider implements EasyShipProvider {
     const breadth = Number(payload.breadth) > 0 ? Number(payload.breadth) : 10
     const height = Number(payload.height) > 0 ? Number(payload.height) : 10
     const weightKg = Number(payload.weight) > 0 ? Number(payload.weight) : 0.5
-    // ITL add-order samples use gram-scale integers for small parcels
-    const weightGrams = Math.max(50, Math.round(weightKg * 1000))
+    // ITL order/add expects shipment weight in kg. Sending grams makes ITL reject
+    // the booking with "Shipment #1 weight cannot exceed 150."
+    const shipmentWeightKg = Math.max(0.05, Math.round(weightKg * 1000) / 1000)
 
     const items = Array.isArray(payload.order_items) ? payload.order_items : []
     const products = items.map((item: any) => ({
@@ -587,7 +588,7 @@ export class ItlProvider implements EasyShipProvider {
       shipment_length: String(Math.round(length)),
       shipment_width: String(Math.round(breadth)),
       shipment_height: String(Math.round(height)),
-      weight: String(weightGrams),
+      weight: String(shipmentWeightKg),
       shipping_charges: "0",
       giftwrap_charges: "0",
       transaction_charges: "0",
