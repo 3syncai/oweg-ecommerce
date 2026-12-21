@@ -1,6 +1,11 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ArrowPath } from "@medusajs/icons"
 import {
+  EasyShipComparison,
+  type ComparisonCourier,
+  type ComparisonQuote,
+} from "../../components/easy-ship-comparison"
+import {
   Badge,
   Button,
   Container,
@@ -76,6 +81,7 @@ type DetailPayload = {
     quantity: number
     unit_price?: number
   }>
+  provider: string
   provider_label: string
   couriers: Courier[]
   courier_error: string | null
@@ -223,6 +229,7 @@ const ReturnPacketBookingPage = () => {
     setDetailLoading(true)
     try {
       const qs = new URLSearchParams()
+      if (detail?.provider) qs.set("provider", detail.provider)
       if (pkg.weight) qs.set("weight", pkg.weight)
       if (pkg.length) qs.set("length", pkg.length)
       if (pkg.breadth) qs.set("breadth", pkg.breadth)
@@ -234,13 +241,47 @@ const ReturnPacketBookingPage = () => {
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || "Failed to refresh rates")
       setDetail(data)
-      if (!selectedCourierId && data.couriers?.[0]) {
-        setSelectedCourierId(data.couriers[0].courier_id)
-      }
+      if (!data.couriers?.some((c: Courier) => c.courier_id === selectedCourierId)) setSelectedCourierId(data.couriers?.[0]?.courier_id ?? null)
     } catch (e: any) {
       toast.error(e?.message || "Failed to refresh couriers")
     } finally {
       setDetailLoading(false)
+    }
+  }
+
+  const bookCourier = async (provider: string | undefined, courier: ComparisonCourier) => {
+    if (!selected) return
+    if (["weight", "length", "breadth", "height"].some((key) => !(Number(pkg[key as keyof typeof pkg]) > 0))) {
+      toast.error("Enter valid package dimensions and weight")
+      return
+    }
+    setBooking(true)
+    try {
+      const res = await fetch(`/admin/return-packet-booking/${selected.return_id}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          courier_id: courier.courier_id,
+          provider,
+          courier_name: courier.courier_name,
+          courier_service: courier.courier_service || undefined,
+          courier_carrier: courier.courier_carrier || undefined,
+          rate: courier.rate ?? courier.freight_charge,
+          weight: Number(pkg.weight), length: Number(pkg.length), breadth: Number(pkg.breadth), height: Number(pkg.height),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message || "Booking failed")
+      if (data.assign_warning) toast.error(`Return created, but AWB assignment failed: ${data.assign_warning}`)
+      else toast.success(data.awb ? `Return pickup booked · AWB ${data.awb}` : "Return pickup created; AWB is not available yet")
+      setSelected(null)
+      setDetail(null)
+      await loadQueue()
+    } catch (e: any) {
+      toast.error(e?.message || "Booking failed")
+    } finally {
+      setBooking(false)
     }
   }
 
@@ -250,31 +291,15 @@ const ReturnPacketBookingPage = () => {
       return
     }
     const courier = detail?.couriers?.find((c) => c.courier_id === selectedCourierId)
-    setBooking(true)
-    try {
-      const res = await fetch(`/admin/return-packet-booking/${selected.return_id}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          courier_id: selectedCourierId,
-          courier_name: courier?.courier_name,
-          rate: courier?.rate ?? courier?.freight_charge,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || "Booking failed")
-      toast.success(
-        data.awb ? `Return pickup booked · AWB ${data.awb}` : "Return pickup booked"
-      )
-      setSelected(null)
-      setDetail(null)
-      await loadQueue()
-    } catch (e: any) {
-      toast.error(e?.message || "Booking failed")
-    } finally {
-      setBooking(false)
+    if (!courier) {
+      toast.error("Select a courier first")
+      return
     }
+    await bookCourier(detail?.provider, courier)
+  }
+
+  const bookComparedCourier = async (quote: ComparisonQuote, courier: ComparisonCourier) => {
+    await bookCourier(quote.provider, courier)
   }
 
   return (
@@ -519,6 +544,7 @@ const ReturnPacketBookingPage = () => {
                         </div>
                       ))}
                     </div>
+                    <EasyShipComparison key={selected.return_id} endpoint={`/admin/return-packet-booking/${encodeURIComponent(selected.return_id)}`} dimensions={pkg} booking={booking} onBook={bookComparedCourier} />
                     <div className="flex items-center justify-between gap-2">
                       <Text size="small" className="text-ui-fg-subtle">
                         Reverse couriers via {detail.provider_label}
@@ -556,7 +582,7 @@ const ReturnPacketBookingPage = () => {
                             ) : null}
                           </span>
                           <span className="tabular-nums font-medium">
-                            {formatMoney(c.rate ?? c.freight_charge)}
+                            {(c.rate ?? c.freight_charge) == null ? "Rate unavailable" : formatMoney(c.rate ?? c.freight_charge)}
                           </span>
                         </button>
                       ))}
@@ -577,7 +603,7 @@ const ReturnPacketBookingPage = () => {
                         Cancel
                       </Button>
                       <Button
-                        disabled={booking || !selectedCourierId}
+                        disabled={booking || detailLoading || !detail.couriers?.some((c) => c.courier_id === selectedCourierId && (c.rate ?? c.freight_charge) != null) || (["weight", "length", "breadth", "height"] as const).some((key) => Number(pkg[key]) !== Number(detail.package[key]))}
                         isLoading={booking}
                         onClick={() => void submitBook()}
                       >

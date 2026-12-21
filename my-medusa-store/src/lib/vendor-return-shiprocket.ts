@@ -2,11 +2,12 @@ import type { MedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import ReturnModuleService from "../modules/returns/service"
 import { RETURN_MODULE } from "../modules/returns"
-import { getEasyShipProvider } from "../services/easy-ship"
+import { getEasyShipProvider, type EasyShipProviderName } from "../services/easy-ship"
 import { syncOrderReturnMetadata } from "../services/sync-order-return-metadata"
 import { getVendorWorkflow, getVendorWorkflows } from "./vendor-order-workflow"
 import {
   buildVendorPickupAddress,
+  ensureVendorEasyShipPickup,
   estimatePackageFromVendorItems,
   retrieveVendorOrThrow,
 } from "./vendor-shiprocket-pickup"
@@ -303,6 +304,10 @@ export async function initiateEasyShipReversePickup(params: {
   req: MedusaRequest
   returnRequestId: string
   vendorId: string
+  providerName?: EasyShipProviderName
+  packageOverride?: { weight: number; length: number; breadth: number; height: number }
+  courierService?: string | null
+  courierCarrier?: string | null
   reason?: string
   courierOverride?: {
     courier_id: number
@@ -311,10 +316,10 @@ export async function initiateEasyShipReversePickup(params: {
   }
   bookedBy?: "admin" | "vendor"
 }): Promise<{ return_request: any; shiprocket: any; provider: string }> {
-  const { req, returnRequestId, vendorId, reason, courierOverride, bookedBy } = params
+  const { req, returnRequestId, vendorId, reason, courierOverride, bookedBy, providerName, packageOverride, courierService, courierCarrier } = params
   const returnService: ReturnModuleService = req.scope.resolve(RETURN_MODULE)
   const orderModuleService = req.scope.resolve(Modules.ORDER)
-  const provider = getEasyShipProvider()
+  const provider = getEasyShipProvider(providerName)
 
   const requests = await returnService.listReturnRequests({ id: returnRequestId })
   if (!requests.length) {
@@ -352,6 +357,10 @@ export async function initiateEasyShipReversePickup(params: {
 
   const vendor = await retrieveVendorOrThrow(req, vendorId)
   const warehouse = buildVendorPickupAddress(vendor)
+  const itlWarehouse = provider.name === "itl" ? await ensureVendorEasyShipPickup(req, vendor, "itl") : null
+  const ekartWarehouse = provider.name === "ekart" ? await ensureVendorEasyShipPickup(req, vendor, "ekart") : null
+  const velocityWarehouse = provider.name === "velocity" ? await ensureVendorEasyShipPickup(req, vendor, "velocity") : null
+  const xpressbeesWarehouse = provider.name === "xpressbees" ? await ensureVendorEasyShipPickup(req, vendor, "xpressbees") : null
   const returnItems = await returnService.listReturnRequestItems({
     return_request_id: request.id,
   })
@@ -361,7 +370,7 @@ export async function initiateEasyShipReversePickup(params: {
     const productId = item.product_id || item.variant?.product_id
     return Boolean(productId)
   })
-  const pkg = await estimatePackageFromVendorItems(req, vendorItems)
+  const pkg = packageOverride || await estimatePackageFromVendorItems(req, vendorItems)
 
   const firstName = order.shipping_address?.first_name || "Customer"
   const lastName = order.shipping_address?.last_name || "Customer"
@@ -370,6 +379,13 @@ export async function initiateEasyShipReversePickup(params: {
 
   const payload: Record<string, unknown> = {
     order_id: `return_${request.id}`,
+    ...(itlWarehouse ? { pickup_location: itlWarehouse.pickup_location } : {}),
+    ...(velocityWarehouse ? { pickup_location: velocityWarehouse.pickup_location } : {}),
+    ...(xpressbeesWarehouse ? { pickup_location: xpressbeesWarehouse.pickup_location } : {}),
+    ...(ekartWarehouse ? { vendor_pickup_alias: ekartWarehouse.pickup_location } : {}),
+    ...(courierService ? { courier_service: courierService } : {}),
+    ...(courierCarrier ? { courier_carrier: courierCarrier } : {}),
+    gstin: warehouse.gstin || "",
     order_date: new Date().toISOString(),
     pickup_customer_name: `${firstName} ${lastName}`.trim(),
     pickup_first_name: firstName,
@@ -420,12 +436,22 @@ export async function initiateEasyShipReversePickup(params: {
   )
   const created = await provider.createReversePickup(payload)
 
+  let assignedAwb = created.awb
+  let assignWarning: string | null = null
+  if (provider.name === "shiprocket" && !assignedAwb && created.shipment_id) {
+    try {
+      assignedAwb = (await provider.assignAwb(created.shipment_id, selection.reverse_courier_id)).awb
+    } catch (error: any) {
+      assignWarning = String(error?.message || "AWB assignment failed")
+    }
+  }
+
   const shiprocketOrderId =
     created.order_id !== null && created.order_id !== undefined
       ? String(created.order_id)
       : null
   const shiprocketAwb =
-    created.awb !== null && created.awb !== undefined ? String(created.awb) : null
+    assignedAwb !== null && assignedAwb !== undefined ? String(assignedAwb) : null
 
   const meta = getReturnMetadata(request)
   const nowIso = new Date().toISOString()
@@ -440,7 +466,8 @@ export async function initiateEasyShipReversePickup(params: {
       reverse_shipping_provider: provider.name,
       reverse_pickup_destination: "vendor",
       reverse_vendor_id: vendorId,
-      reverse_tracking_url: created.tracking_url || null,
+      reverse_tracking_url: assignedAwb ? provider.trackingUrlForAwb(String(assignedAwb)) : created.tracking_url || null,
+      reverse_assign_warning: assignWarning,
       reverse_courier_id: selection.reverse_courier_id,
       reverse_courier_name: selection.reverse_courier_name,
       reverse_courier_rate:

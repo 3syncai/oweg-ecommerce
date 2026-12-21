@@ -1,6 +1,12 @@
 import { DummyItlProvider } from "./dummy-itl"
 import { ItlProvider } from "./itl"
 import { ShiprocketEasyShipProvider } from "./shiprocket-adapter"
+import { EkartProvider } from "./ekart"
+import { EnviaProvider } from "./envia"
+import { DtdcProvider } from "./dtdc"
+import { ShadowfaxProvider } from "./shadowfax"
+import { VelocityProvider } from "./velocity"
+import { XpressbeesProvider } from "./xpressbees"
 import {
   getConfiguredEasyShipProviderName,
   getItlMode,
@@ -24,6 +30,7 @@ export {
 } from "./types"
 
 export { forceDummyItlStatus, getDummyShipmentByAwb } from "./dummy-itl"
+export { isEasyShipProviderName, parseEasyShipProviderName, EASY_SHIP_PROVIDER_NAMES } from "./provider-http"
 
 let cached: { key: string; provider: EasyShipProvider } | null = null
 
@@ -31,8 +38,8 @@ function cacheKey(name: EasyShipProviderName, itlMode: string) {
   return `${name}:${itlMode}`
 }
 
-export function getEasyShipProvider(): EasyShipProvider {
-  const name = getConfiguredEasyShipProviderName()
+export function getEasyShipProvider(selected?: EasyShipProviderName | null): EasyShipProvider {
+  const name = selected || getConfiguredEasyShipProviderName()
   const itlMode = getItlMode()
   const key = cacheKey(name, itlMode)
 
@@ -43,6 +50,18 @@ export function getEasyShipProvider(): EasyShipProvider {
   let provider: EasyShipProvider
   if (name === "shiprocket") {
     provider = new ShiprocketEasyShipProvider()
+  } else if (name === "ekart") {
+    provider = new EkartProvider()
+  } else if (name === "envia") {
+    provider = new EnviaProvider()
+  } else if (name === "dtdc") {
+    provider = new DtdcProvider()
+  } else if (name === "shadowfax") {
+    provider = new ShadowfaxProvider()
+  } else if (name === "velocity") {
+    provider = new VelocityProvider()
+  } else if (name === "xpressbees") {
+    provider = new XpressbeesProvider()
   } else if (itlMode === "live") {
     provider = new ItlProvider()
   } else {

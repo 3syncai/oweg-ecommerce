@@ -1,5 +1,5 @@
 import type { MedusaRequest } from "@medusajs/framework/http"
-import { getEasyShipProvider } from "../services/easy-ship"
+import { getEasyShipProvider, type EasyShipProviderName } from "../services/easy-ship"
 import {
   buildShiprocketForwardPayload,
   pickVendorItems,
@@ -11,8 +11,11 @@ import {
 } from "./vendor-shiprocket-pickup"
 
 export type EasyShipBookInput = {
+  provider?: EasyShipProviderName
   courier_id: number
   courier_partner_name?: string | null
+  courier_service?: string | null
+  courier_carrier?: string | null
   rate?: number | null
   weight?: number | null
   length?: number | null
@@ -84,9 +87,9 @@ export async function bookEasyShipmentForVendor(
         : null
 
   const vendor = await retrieveVendorOrThrow(req, vendorId)
-  const vendorPickup = await ensureVendorEasyShipPickup(req, vendor)
+  const vendorPickup = await ensureVendorEasyShipPickup(req, vendor, input.provider)
   const vendorItems = pickVendorItems(order, vendorProductIds)
-  const provider = getEasyShipProvider()
+  const provider = getEasyShipProvider(input.provider)
 
   const forwardPayload = buildShiprocketForwardPayload(order, vendorItems, vendorId, {
     courier_id: courierId,
@@ -105,7 +108,14 @@ export async function bookEasyShipmentForVendor(
   }
   if (vendorPickup.address) {
     forwardPayload.pickup_pin_code = vendorPickup.pin_code
+    forwardPayload.pickup_address = vendorPickup.address
+    forwardPayload.gstin = vendorPickup.address.gstin || ""
   }
+  if (provider.name === "ekart") {
+    forwardPayload.pickup_alias = vendorPickup.pickup_location
+  }
+  if (input.courier_service) forwardPayload.courier_service = input.courier_service
+  if (input.courier_carrier) forwardPayload.courier_carrier = input.courier_carrier
 
   const created = await provider.createForwardShipment(forwardPayload)
 
@@ -120,15 +130,6 @@ export async function bookEasyShipmentForVendor(
     } catch (assignError: any) {
       const msg = String(assignError?.message || "")
       console.warn(`[${provider.displayName}] AWB assign after create failed:`, msg)
-      if (/KYC/i.test(msg)) {
-        const err = new Error(
-          `${provider.displayName} blocked AWB assignment: complete KYC on your account, then try again.`
-        ) as Error & { detail?: string; shiprocket_order_id?: unknown; shiprocket_shipment_id?: unknown }
-        err.detail = msg
-        err.shiprocket_order_id = created.order_id
-        err.shiprocket_shipment_id = shipmentId
-        throw err
-      }
       assignWarning = msg
     }
   }
