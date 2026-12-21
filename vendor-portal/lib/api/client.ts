@@ -840,6 +840,38 @@ export const vendorOrdersApi = {
       : new Blob([data], { type: 'application/pdf' })
   },
 
+  downloadPackingLabel: async (id: string) => {
+    const response = await axios<Blob>({
+      url: `${API_URL}/vendor/orders/${id}/packing-label`,
+      method: 'GET',
+      responseType: 'blob',
+      headers: {
+        ...(PUBLISHABLE_KEY ? { 'x-publishable-api-key': PUBLISHABLE_KEY } : {}),
+      },
+      withCredentials: true,
+      validateStatus: () => true,
+      timeout: 90000,
+    })
+    const contentType = String(response.headers?.['content-type'] || '')
+    const data = response.data
+    if (response.status >= 400 || !/pdf|octet-stream/i.test(contentType)) {
+      let message = `Failed to download packing label (${response.status || 'error'})`
+      if (data instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await data.text()) as { message?: string; error?: string }
+          message = parsed.message || parsed.error || message
+        } catch {
+          /* keep default */
+        }
+      }
+      throw new Error(message)
+    }
+    const disposition = String(response.headers?.['content-disposition'] || '')
+    const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] || ''
+    const blob = data.type && /pdf/i.test(data.type) ? data : new Blob([data], { type: 'application/pdf' })
+    return { blob, filename }
+  },
+
   markReadyToDispatch: async (id: string) => {
     return apiRequest<{ order: VendorOrder }>(`/vendor/orders/${id}/rtd`, {
       method: 'POST',
