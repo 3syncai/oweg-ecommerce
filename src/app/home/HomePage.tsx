@@ -653,17 +653,17 @@ export default function HomePage({
         <section className="oweg-section-tight">
           <div className={`oweg-container ${styles.pageBannerPair}`}>
             <BannerTile
-              src="/page-banners/appliances-wide-v2.webp"
+              src="/page-banners/appliances-wide-v3.webp"
               href="/c/kitchen-appliances"
               alt="Up to 80% off selected appliances — shop kitchen appliances"
-              ratio="3.28"
+              ratio="1600 / 537"
               sizes="(min-width: 640px) 50vw, 100vw"
             />
             <BannerTile
-              src="/page-banners/coupon-wide-v2.webp"
+              src="/page-banners/coupon-wide-v3.webp"
               href="/coupon-policy"
               alt="Use OWEG10 on your first purchase — view coupon terms"
-              ratio="3.28"
+              ratio="1600 / 537"
               sizes="(min-width: 640px) 50vw, 100vw"
             />
           </div>
@@ -748,17 +748,17 @@ export default function HomePage({
               <section className="oweg-section-tight">
                 <div className={`oweg-container ${styles.giftingRow}`}>
                   <BannerTile
-                    src="/page-banners/fans-wide-v2.webp"
+                    src="/page-banners/fans-wide-v3.webp"
                     href="/c/ceiling-fans"
                     alt="Shop ceiling fans"
-                    ratio="3.28"
+                    ratio="1600 / 537"
                     sizes="(min-width: 640px) 50vw, 100vw"
                   />
                   <BannerTile
-                    src="/page-banners/gifting-wide-v2.webp"
+                    src="/page-banners/gifting-wide-v3.webp"
                     href="/c/kitchen-appliances"
                     alt="Gifting items — explore kitchen appliances and gift ideas"
-                    ratio="3.28"
+                    ratio="1600 / 537"
                     sizes="(min-width: 640px) 50vw, 100vw"
                   />
                 </div>

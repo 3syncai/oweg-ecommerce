@@ -3,10 +3,7 @@
 import React from "react";
 import { CategoryLink } from "@/components/modules/CategoryNavigation";
 import { openStorefrontLink } from "@/lib/open-storefront-link";
-import {
-  preloadMegaMenuBannerImages,
-  type MegaMenuBannerSlide,
-} from "@/lib/mega-menu-banner-cache";
+import type { MegaMenuBannerSlide } from "@/lib/mega-menu-banner-cache";
 
 /** Placeholder ratio used only by loading skeletons elsewhere. */
 export const MEGA_MENU_BANNER_ASPECT = 793 / 1983;
@@ -36,8 +33,6 @@ export default function CategoryMegaMenuBannerCarousel({
 
   React.useEffect(() => {
     setActiveIndex(0);
-    setLoadedByUrl({});
-    preloadMegaMenuBannerImages(banners);
   }, [banners]);
 
   React.useEffect(() => {
@@ -47,28 +42,6 @@ export default function CategoryMegaMenuBannerCarousel({
     }, MEGA_MENU_BANNER_ROTATE_MS);
     return () => window.clearInterval(timer);
   }, [banners.length, paused]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    banners.forEach((banner) => {
-      const img = new Image();
-      img.onload = () => {
-        if (cancelled || !img.naturalWidth || !img.naturalHeight) return;
-        const ratio = img.naturalWidth / img.naturalHeight;
-        setAspectByUrl((prev) => {
-          if (prev[banner.image_url] === ratio) return prev;
-          return { ...prev, [banner.image_url]: ratio };
-        });
-        setLoadedByUrl((prev) =>
-          prev[banner.image_url] ? prev : { ...prev, [banner.image_url]: true }
-        );
-      };
-      img.src = banner.image_url;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [banners]);
 
   if (!banners.length) return null;
 

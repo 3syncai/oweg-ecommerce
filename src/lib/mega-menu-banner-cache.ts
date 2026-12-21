@@ -29,17 +29,16 @@ export function getCachedMegaMenuBanners(handle?: string): MegaMenuBannerSlide[]
   return bannerCache.get(key);
 }
 
-export function preloadMegaMenuBannerImages(banners: MegaMenuBannerSlide[]): void {
+function preloadFirstMegaMenuBanner(banners: MegaMenuBannerSlide[]): void {
   if (typeof window === "undefined") return;
 
-  for (const banner of banners) {
-    const url = banner.image_url?.trim();
-    if (!url || preloadedImages.has(url)) continue;
-    preloadedImages.add(url);
-    const img = new Image();
-    img.decoding = "async";
-    img.src = url;
-  }
+  const url = banners[0]?.image_url?.trim();
+  if (!url || preloadedImages.has(url)) return;
+  preloadedImages.add(url);
+  const img = new Image();
+  img.decoding = "async";
+  img.onerror = () => { preloadedImages.delete(url); };
+  img.src = url;
 }
 
 export async function fetchMegaMenuBannersCached(handle?: string): Promise<MegaMenuBannerSlide[]> {
@@ -48,7 +47,7 @@ export async function fetchMegaMenuBannersCached(handle?: string): Promise<MegaM
 
   const cached = bannerCache.get(key);
   if (cached) {
-    preloadMegaMenuBannerImages(cached);
+    preloadFirstMegaMenuBanner(cached);
     return cached;
   }
 
@@ -57,7 +56,7 @@ export async function fetchMegaMenuBannersCached(handle?: string): Promise<MegaM
     inflight = fetchBannersFromApi(key)
       .then((banners) => {
         bannerCache.set(key, banners);
-        preloadMegaMenuBannerImages(banners);
+        preloadFirstMegaMenuBanner(banners);
         return banners;
       })
       .finally(() => {
@@ -75,7 +74,7 @@ export function prefetchMegaMenuBanners(handle?: string): void {
 
   const cached = bannerCache.get(key);
   if (cached) {
-    preloadMegaMenuBannerImages(cached);
+    preloadFirstMegaMenuBanner(cached);
     return;
   }
 
