@@ -1,4 +1,4 @@
-export type EasyShipProviderName = "itl" | "shiprocket" | "ekart" | "envia" | "dtdc" | "shadowfax" | "velocity" | "xpressbees"
+export type EasyShipProviderName = "itl" | "shiprocket"
 
 export type EasyShipCourier = {
   /** Explicit ITL eligibility/tax fields; absent means unverified for listing estimates. */
@@ -16,11 +16,6 @@ export type EasyShipCourier = {
   cod: boolean
   is_surface: boolean
   rating: number | null
-  /** Provider-specific service identifier used when booking the selected quote. */
-  courier_service?: string | null
-  courier_carrier?: string | null
-  currency?: string | null
-  rate_source?: string | null
 }
 
 export type EasyShipServiceabilityInput = {
@@ -34,24 +29,6 @@ export type EasyShipServiceabilityInput = {
   declared_value?: number
   /** Reverse/return serviceability (customer → vendor) */
   is_return?: boolean
-  origin_address?: {
-    name?: string
-    phone?: string
-    email?: string
-    address?: string
-    address2?: string
-    city?: string
-    state?: string
-  }
-  destination_address?: {
-    name?: string
-    phone?: string
-    email?: string
-    address?: string
-    address2?: string
-    city?: string
-    state?: string
-  }
 }
 
 export type EasyShipPickupAddress = {
@@ -114,10 +91,7 @@ export function getConfiguredEasyShipProviderName(): EasyShipProviderName {
   const raw = String(process.env.EASY_SHIP_PROVIDER || "itl")
     .trim()
     .toLowerCase()
-  if (raw === "shiprocket" || raw === "ekart" || raw === "envia" || raw === "dtdc" || raw === "shadowfax" || raw === "velocity" || raw === "xpressbees") return raw
-  if (raw === "xpress bees" || raw === "xpress-bees" || raw === "xb") return "xpressbees"
-  if (raw === "dtc") return "dtdc"
-  return "itl"
+  return raw === "shiprocket" ? "shiprocket" : "itl"
 }
 
 export function getItlMode(): "dummy" | "live" {
@@ -133,11 +107,5 @@ export function easyShipDisplayName(provider?: string | null): string {
     .toLowerCase()
   if (name === "itl") return "ITL"
   if (name === "shiprocket") return "Shiprocket"
-  if (name === "ekart") return "Ekart"
-  if (name === "envia") return "Envia"
-  if (name === "dtdc" || name === "dtc") return "DTDC"
-  if (name === "shadowfax") return "Shadowfax"
-  if (name === "velocity") return "Velocity"
-  if (name === "xpressbees") return "Xpressbees"
   return name ? name.toUpperCase() : "ITL"
 }

@@ -1,11 +1,6 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { TruckFast } from "@medusajs/icons"
 import {
-  EasyShipComparison,
-  type ComparisonCourier,
-  type ComparisonQuote,
-} from "../../components/easy-ship-comparison"
-import {
   Badge,
   Button,
   Container,
@@ -42,7 +37,6 @@ type QueueItem = {
   package_length: number | null
   package_breadth: number | null
   package_height: number | null
-  shipping_provider: string | null
   shiprocket_awb: string | null
   tracking_number: string | null
   admin_booked_at: string | null
@@ -252,11 +246,9 @@ const PacketBookingPage = () => {
 
   const fetchDetail = async (
     item: QueueItem,
-    dims?: { weight: string; length: string; breadth: string; height: string },
-    provider?: string
+    dims?: { weight: string; length: string; breadth: string; height: string }
   ) => {
     const qs = new URLSearchParams()
-    if (provider) qs.set("provider", provider)
     const d = dims || {
       weight: item.package_weight != null ? String(item.package_weight) : "",
       length: item.package_length != null ? String(item.package_length) : "",
@@ -311,7 +303,7 @@ const PacketBookingPage = () => {
     if (!selected) return
     setDetailLoading(true)
     try {
-      const data = await fetchDetail(selected, pkg, detail?.provider)
+      const data = await fetchDetail(selected, pkg)
       setDetail(data)
       if (
         selectedCourierId == null ||
@@ -333,11 +325,12 @@ const PacketBookingPage = () => {
     }
   }
 
-  const bookCourier = async (
-    provider: string | undefined,
-    courier: ComparisonCourier
-  ) => {
-    if (!selected) return
+  const submitBook = async () => {
+    if (!selected || !selectedCourierId) {
+      toast.error("Select a courier first")
+      return
+    }
+    const courier = detail?.couriers?.find((c) => c.courier_id === selectedCourierId)
     setBooking(true)
     try {
       const res = await fetch(
@@ -347,12 +340,9 @@ const PacketBookingPage = () => {
           credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            provider,
-            courier_id: courier.courier_id,
-            courier_partner_name: courier.courier_name,
-            courier_service: courier.courier_service || undefined,
-            courier_carrier: courier.courier_carrier || undefined,
-            rate: courier.rate ?? courier.freight_charge,
+            courier_id: selectedCourierId,
+            courier_partner_name: courier?.courier_name,
+            rate: courier?.rate ?? courier?.freight_charge,
             weight: Number(pkg.weight) || undefined,
             length: Number(pkg.length) || undefined,
             breadth: Number(pkg.breadth) || undefined,
@@ -384,23 +374,6 @@ const PacketBookingPage = () => {
     }
   }
 
-  const submitBook = async () => {
-    if (!selected || !selectedCourierId) {
-      toast.error("Select a courier first")
-      return
-    }
-    const courier = detail?.couriers?.find((c) => c.courier_id === selectedCourierId)
-    if (!courier) {
-      toast.error("Select a courier first")
-      return
-    }
-    await bookCourier(detail?.provider, courier)
-  }
-
-  const bookComparedCourier = async (quote: ComparisonQuote, courier: ComparisonCourier) => {
-    await bookCourier(quote.provider, courier)
-  }
-
   const submitCancel = async () => {
     if (!selected) return
     const awb =
@@ -413,7 +386,7 @@ const PacketBookingPage = () => {
         dummy
           ? `Clear dummy booking ${awb}? You can then book on live ITL.`
           : awb
-            ? `Cancel AWB ${awb} on ${detail?.provider_label || "the shipping provider"}? You can rebook after.`
+            ? `Cancel AWB ${awb} on ITL? You can rebook after.`
             : "Cancel this Easy Ship booking?"
       )
     ) {
@@ -427,10 +400,6 @@ const PacketBookingPage = () => {
       )
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || "Cancel failed")
-      if (data.pending) {
-        toast.success(data.message || "Cancellation requested; confirmation is pending")
-        return
-      }
       toast.success(
         dummy ? "Dummy booking cleared — pick a live courier" : "Cancelled — ready to rebook"
       )
@@ -476,7 +445,7 @@ const PacketBookingPage = () => {
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <Heading level="h1">Packet Booking</Heading>
             <Badge size="2xsmall" color="blue">
-              Easy Ship · ITL / Shiprocket
+              Easy Ship · ITL
             </Badge>
           </div>
           <Text size="small" className="text-ui-fg-subtle">
@@ -593,9 +562,6 @@ const PacketBookingPage = () => {
                           {item.preferred_courier_partner ||
                             (item.status === "booked" ? "—" : "Admin picks")}
                         </Text>
-                        {item.status === "booked" && item.shipping_provider ? (
-                          <Text size="xsmall" className="text-ui-fg-muted">{item.shipping_provider === "itl" ? "ITL" : item.shipping_provider === "shiprocket" ? "Shiprocket" : item.shipping_provider}</Text>
-                        ) : null}
                         {item.preferred_courier_rate != null ? (
                           <Text size="xsmall" className="text-ui-fg-muted">
                             {formatMoney(item.preferred_courier_rate)}
@@ -897,30 +863,6 @@ const PacketBookingPage = () => {
 
                   {!detail.already_booked && (
                     <div className="space-y-3">
-                      <EasyShipComparison key={`${selected.order_id}-${selected.vendor_id}`} endpoint={`/admin/packet-booking/${encodeURIComponent(selected.order_id)}/${encodeURIComponent(selected.vendor_id)}`} dimensions={pkg} booking={booking} onBook={bookComparedCourier} />
-                      <div className="rounded-xl border border-ui-border-base p-3.5">
-                        <Label htmlFor="shipping-provider">Shipping provider</Label>
-                        <select id="shipping-provider" className="mt-2 w-full rounded-md border border-ui-border-base bg-ui-bg-base p-2" value={detail.provider} disabled={detailLoading} onChange={async (event) => {
-                          const provider = event.target.value
-                          setDetailLoading(true)
-                          setSelectedCourierId(null)
-                          try {
-                            const data = await fetchDetail(selected, pkg, provider)
-                            setDetail(data)
-                            setSelectedCourierId(data.couriers?.[0]?.courier_id ?? null)
-                          } catch (e: any) { toast.error(e?.message || "Failed to load provider") }
-                          finally { setDetailLoading(false) }
-                        }}>
-                          <option value="itl">ITL</option>
-                          <option value="shiprocket">Shiprocket</option>
-                          <option value="dtdc">DTDC</option>
-                          <option value="ekart">Ekart</option>
-                          <option value="envia">Envia</option>
-                          <option value="shadowfax">Shadowfax</option>
-                          <option value="velocity">Velocity</option>
-                          <option value="xpressbees">Xpressbees</option>
-                        </select>
-                      </div>
                       {detail.workflow?.easy_booking_status === "cancelled" ? (
                         <div className="rounded-xl border border-ui-border-base bg-ui-bg-subtle/50 px-3.5 py-3">
                           <Text weight="plus">Ready to rebook</Text>
@@ -970,7 +912,7 @@ const PacketBookingPage = () => {
                             {Number(detail.package.chargeable_weight) > 2 ? (
                               <span className="text-orange-600">
                                 {" "}
-                                — large box dimensions can increase rates
+                                — large box dims inflate ITL rates; shrink L/B/H if wrong
                               </span>
                             ) : null}
                           </Text>
@@ -982,7 +924,7 @@ const PacketBookingPage = () => {
                           <div>
                             <Text weight="plus">Courier options</Text>
                             <Text size="small" className="text-ui-fg-subtle">
-                              {detail.provider_label} courier rates
+                              Live ITL totals = freight + COD fee + GST
                               {selectedCourier
                                 ? ` · ${selectedCourier.courier_name}`
                                 : ""}
@@ -1051,7 +993,7 @@ const PacketBookingPage = () => {
                                 </span>
                                 <span className="shrink-0 text-right">
                                   <span className="block tabular-nums font-medium">
-                                    {total == null ? "Rate unavailable" : formatMoney(total)}
+                                    {formatMoney(total)}
                                   </span>
                                   <span className="text-[11px] text-ui-fg-muted">
                                     total
@@ -1103,7 +1045,7 @@ const PacketBookingPage = () => {
                     <Button
                       size="small"
                       disabled={
-                        booking || detailLoading || !selectedCourier || (selectedCourier.rate ?? selectedCourier.freight_charge) == null || (["weight", "length", "breadth", "height"] as const).some((key) => Number(pkg[key]) !== Number(detail.package[key]))
+                        booking || !selectedCourierId || !detail.couriers?.length
                       }
                       isLoading={booking}
                       onClick={() => void submitBook()}

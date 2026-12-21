@@ -1,7 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import { Pool } from "pg"
-import { getEasyShipProvider, parseEasyShipProviderName } from "../../../../services/easy-ship"
+import { getEasyShipProvider } from "../../../../services/easy-ship"
 import { loadReturnPacketBookingDetail } from "../../../../lib/return-packet-booking-queue"
 import {
   buildVendorPickupAddress,
@@ -84,13 +84,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     const breadth = parsePos(q.breadth, suggested.breadth)
     const height = parsePos(q.height, suggested.height)
 
+    const provider = getEasyShipProvider()
     const meta = getReturnMetadata(request)
-    if (q.provider && !parseEasyShipProviderName(q.provider)) {
-      return res.status(400).json({ message: "Invalid shipping provider" })
-    }
-    const storedProvider = parseEasyShipProviderName(meta.reverse_shipping_provider)
-    const bookedAlready = Boolean(request.shiprocket_order_id || request.shiprocket_awb || request.pickup_initiated_at || meta.return_admin_booking_status === "booked")
-    const provider = getEasyShipProvider(bookedAlready ? storedProvider : parseEasyShipProviderName(q.provider))
 
     let couriers: any[] = []
     let courierError: string | null = null
@@ -104,24 +99,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         height,
         cod: false,
         is_return: true,
-        origin_address: {
-          name: `${customerAddress.first_name || ""} ${customerAddress.last_name || ""}`.trim(),
-          phone: customerAddress.phone || "",
-          email: order.email || "",
-          address: customerAddress.address_1 || "",
-          address2: customerAddress.address_2 || "",
-          city: customerAddress.city || "",
-          state: customerAddress.province || "",
-        },
-        destination_address: {
-          name: delivery.name,
-          phone: delivery.phone,
-          email: delivery.email,
-          address: delivery.address,
-          address2: delivery.address_2,
-          city: delivery.city,
-          state: delivery.state,
-        },
       })
       couriers = listed.couriers || []
     } catch (e: any) {
@@ -183,7 +160,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       }),
       provider: provider.name,
       provider_label: provider.displayName,
-      provider_test_mode: provider.name === "itl" && String(process.env.ITL_MODE || "dummy").trim().toLowerCase() !== "live",
       couriers,
       courier_error: courierError,
       already_booked: booked,
@@ -245,9 +221,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const body = ((req as any).body || {}) as Record<string, unknown>
-    if (body.provider != null && body.provider !== "" && !parseEasyShipProviderName(body.provider)) {
-      return res.status(400).json({ message: "Invalid shipping provider" })
-    }
     const courierId = Number(body.courier_id)
     const courierName = String(body.courier_name || "").trim()
     const rateRaw = body.rate != null ? Number(body.rate) : Number(body.freight_charge)
@@ -261,19 +234,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       return res.status(400).json({ message: "courier_name is required" })
     }
 
-    const packageValues = ["weight", "length", "breadth", "height"].map((key) => Number(body[key]))
-    if (packageValues.some((value) => !Number.isFinite(value) || value <= 0)) {
-      return res.status(400).json({ message: "Valid package dimensions and weight are required" })
-    }
-
     const result = await initiateEasyShipReversePickup({
       req,
       returnRequestId: request.id,
       vendorId,
-      providerName: parseEasyShipProviderName(body.provider),
-      courierService: body.courier_service ? String(body.courier_service) : null,
-      courierCarrier: body.courier_carrier ? String(body.courier_carrier) : null,
-      packageOverride: { weight: packageValues[0], length: packageValues[1], breadth: packageValues[2], height: packageValues[3] },
       courierOverride: {
         courier_id: courierId,
         courier_name: courierName,
@@ -325,7 +289,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       order_id: order.id,
       vendor_id: vendorId,
       awb: result.return_request?.shiprocket_awb || null,
-      assign_warning: getReturnMetadata(result.return_request).reverse_assign_warning || null,
       provider: result.provider,
       return_request: result.return_request,
     })

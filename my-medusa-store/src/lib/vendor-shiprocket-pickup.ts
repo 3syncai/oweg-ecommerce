@@ -2,8 +2,8 @@ import type { MedusaRequest } from "@medusajs/framework/http"
 import VendorModuleService from "../modules/vendor/service"
 import { VENDOR_MODULE } from "../modules/vendor"
 import {
+  getConfiguredEasyShipProviderName,
   getEasyShipProvider,
-  type EasyShipProviderName,
 } from "../services/easy-ship"
 import ShiprocketService from "../services/shiprocket"
 import { getItemUnits } from "./vendor-order-workflow"
@@ -127,15 +127,14 @@ export async function retrieveVendorOrThrow(req: MedusaRequest, vendorId: string
  */
 export async function ensureVendorEasyShipPickup(
   req: MedusaRequest,
-  vendor: any,
-  selectedProvider?: EasyShipProviderName | null
+  vendor: any
 ): Promise<{ pickup_location: string; pin_code: string; address: VendorPickupAddress }> {
-  if (getEasyShipProvider(selectedProvider).name === "shiprocket") {
+  if (getConfiguredEasyShipProviderName() === "shiprocket") {
     return ensureVendorShiprocketPickup(req, vendor)
   }
 
   const pickup = buildVendorPickupAddress(vendor)
-  const provider = getEasyShipProvider(selectedProvider)
+  const provider = getEasyShipProvider()
   const ensured = await provider.ensurePickup(pickup)
   const pickupLocation = ensured.pickup_location || pickup.pickup_location
   const warehouseIdMatch = /^ITLWH:(\d+)$/i.exec(String(pickupLocation))
@@ -145,13 +144,6 @@ export async function ensureVendorEasyShipPickup(
     : {}) as Record<string, any>
 
   const vendorService: VendorModuleService = req.scope.resolve(VENDOR_MODULE)
-  if (provider.name !== "itl") {
-    return {
-      pickup_location: pickupLocation,
-      pin_code: ensured.pin_code || pickup.pin_code,
-      address: { ...pickup, pickup_location: pickupLocation },
-    }
-  }
   await vendorService.updateVendors({
     id: vendor.id,
     metadata: {

@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
-import { getEasyShipProvider, parseEasyShipProviderName, type EasyShipProviderName } from "../../../../../services/easy-ship"
+import { getEasyShipProvider } from "../../../../../services/easy-ship"
 import { bookEasyShipmentForVendor } from "../../../../../lib/easy-ship-booking"
 import {
   getItemUnitPrice,
@@ -113,13 +113,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       suggested.height
     )
 
-    const requestedProvider = q.provider
-    if (requestedProvider && !parseEasyShipProviderName(requestedProvider)) {
-      return res.status(400).json({ message: "Invalid shipping provider" })
-    }
-    const bookedProvider = parseEasyShipProviderName(workflow.shipping_provider)
-    const activeBooking = workflow.easy_booking_status !== "cancelled" && Boolean(workflow.shiprocket_awb || workflow.easy_booking_status === "booked")
-    const provider = getEasyShipProvider(activeBooking ? bookedProvider : parseEasyShipProviderName(requestedProvider))
+    const provider = getEasyShipProvider()
     const isCod = getPaymentType(order as any) === "PostPaid"
     const declaredValue = vendorItems.reduce((sum, item: any) => {
       const qty = Number(item?.quantity ?? 1) || 1
@@ -142,24 +136,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         height,
         cod: isCod,
         declared_value: declaredValue > 0 ? declaredValue : undefined,
-        origin_address: {
-          name: pickup.name,
-          phone: pickup.phone,
-          email: pickup.email,
-          address: pickup.address,
-          address2: pickup.address_2,
-          city: pickup.city,
-          state: pickup.state,
-        },
-        destination_address: {
-          name: `${address.first_name || ""} ${address.last_name || ""}`.trim(),
-          phone: address.phone || "",
-          email: order.email || "",
-          address: address.address_1 || "",
-          address2: address.address_2 || "",
-          city: address.city || "",
-          state: address.province || "",
-        },
       })
       couriers = listed.couriers || []
     } catch (e: any) {
@@ -237,7 +213,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       })),
       provider: provider.name,
       provider_label: provider.displayName,
-      provider_test_mode: provider.name === "itl" && String(process.env.ITL_MODE || "dummy").trim().toLowerCase() !== "live",
       couriers,
       courier_error: courierError,
       pincode_not_serviceable: pincodeNotServiceable,
@@ -287,9 +262,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const body = ((req as any).body || {}) as Record<string, unknown>
-    if (body.provider != null && body.provider !== "" && !parseEasyShipProviderName(body.provider)) {
-      return res.status(400).json({ message: "Invalid shipping provider" })
-    }
     const courierId = Number(body.courier_id ?? workflow.easy_courier_id)
     if (!Number.isFinite(courierId) || courierId <= 0) {
       return res.status(400).json({ message: "Select a courier (courier_id)" })
@@ -313,10 +285,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       vendorId,
       vendorProductIds,
       {
-        provider: parseEasyShipProviderName(body.provider) as EasyShipProviderName | undefined,
         courier_id: courierId,
-        courier_service: body.courier_service ? String(body.courier_service) : null,
-        courier_carrier: body.courier_carrier ? String(body.courier_carrier) : null,
         courier_partner_name:
           (body.courier_partner_name as string) || workflow.easy_courier_partner || null,
         rate: body.rate != null ? Number(body.rate) : workflow.easy_courier_rate,
@@ -427,16 +396,10 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
       })
     }
 
-    const provider = getEasyShipProvider(parseEasyShipProviderName(workflow.shipping_provider))
+    const provider = getEasyShipProvider()
     let providerCancel: Record<string, unknown> | null = null
-    if (provider.name === "velocity" && !awb) {
-      return res.status(409).json({ message: "Velocity AWB is missing; check the shipment with Velocity before rebooking." })
-    }
-    if (provider.name === "shiprocket" && !workflow.shiprocket_order_id && !/DUMMY/i.test(awb)) {
-      return res.status(409).json({ message: "Shiprocket order ID is missing; cancel this shipment in Shiprocket before clearing it." })
-    }
     const isDummyAwb = /DUMMY|ITL-DUMMY|ITL-REV-DUMMY/i.test(awb)
-    if (!isDummyAwb && (awb || (provider.name === "shiprocket" && workflow.shiprocket_order_id))) {
+    if (awb && !isDummyAwb) {
       try {
         // ITL cancel is AWB-based; Shiprocket adapter expects order ids —
         // pass AWB first, fall back to shiprocket_order_id for Shiprocket.
@@ -448,7 +411,7 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
       } catch (cancelErr: any) {
         const msg = String(cancelErr?.message || "")
         // Already cancelled / not found → still clear local booking so admin can rebook
-        if (!/already cancel/i.test(msg)) {
+        if (!/already|not found|invalid|cannot cancel/i.test(msg)) {
           return res.status(502).json({
             message: `Provider cancel failed: ${msg}`,
           })
@@ -460,10 +423,6 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
         skipped: true,
         reason: "Dummy AWB — cleared locally so you can rebook on live ITL",
       }
-    }
-
-    if (providerCancel?.pending === true) {
-      return res.status(202).json({ ok: true, pending: true, cancelled: false, message: "Cancellation requested. Confirm its status with Velocity before rebooking." })
     }
 
     const now = new Date().toISOString()
