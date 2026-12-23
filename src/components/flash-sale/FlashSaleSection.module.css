@@ -12,8 +12,10 @@
 .countdown span { font-size: 10px; }
 .browse { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; padding: 8px 22px; border-radius: 24px; background: #155344; color: white; font-size: 12px; font-weight: 700; }
 .arrows { display: flex; gap: 8px; }
-.arrows button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #315f3040; border-radius: 50%; background: #ffffe780; }
-.track { display: flex; flex: 1; min-width: 0; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #b5cbbb transparent; padding: 2px 2px 8px; }
+.arrows button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #315f3040; border-radius: 50%; background: #ffffe780; cursor: pointer; }
+.carouselRail { position: relative; display: flex; flex: 1; min-width: 0; }
+.track { display: flex; flex: 1; min-width: 0; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 2px 2px 8px; }
+.track::-webkit-scrollbar { display: none; }
 .track:focus-visible, .showcase a:focus-visible, .showcase button:focus-visible { outline: 2px solid #155344; outline-offset: 2px; }
 .card { flex: 0 0 190px; display: flex; flex-direction: column; min-width: 0; border: 1px solid #e0e8e1; border-radius: 10px; overflow: hidden; background: white; scroll-snap-align: start; }
 .media { position: relative; height: 132px; }
@@ -53,7 +55,7 @@
   .countdown strong { font-size: 20px; }
   .countdown span { font-size: 8px; }
   .browse { min-height: 36px; font-size: 11px; padding: 6px 16px; }
-  .arrows { grid-column: 2; justify-self: end; }
+  .arrows { display: none; }
   .card { flex-basis: 160px; }
   .media { height: 112px; }
   .track { min-height: 260px; }
@@ -64,7 +66,6 @@
 @media (max-width: 359px) {
   .promotion { grid-template-columns: minmax(0, 1fr); }
   .countdown { grid-column: 1; grid-row: auto; max-width: 260px; }
-  .arrows { grid-column: 1; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

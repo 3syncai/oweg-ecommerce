@@ -9,6 +9,7 @@ import axios from 'axios'
 import { useAuth } from '@/contexts/AuthProvider'
 import { WishlistHeartButton } from "@/components/ui/WishlistHeartButton";
 import { ProductCardQuickActions } from '@/components/modules/ProductCardQuickActions'
+import { RailEdgeArrows } from '@/components/modules/RailEdgeArrows'
 import styles from './FlashSaleSection.module.css'
 import { flashSaleCountdown, flashSaleTimerUnits, flashSaleTitle } from '@/lib/flash-sale-display'
 
@@ -166,6 +167,9 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
     const amount = Math.max(200, Math.round(node.clientWidth * 0.8))
     node.scrollBy({ left: direction * amount, behavior: 'smooth' })
   }
+  const cards = data.products.map(product => (
+    <FlashSaleProductCard key={product.variant_id ?? product.id} product={product} showImageFallback={showImageFallback} />
+  ))
 
   return (
     <section className={`oweg-section-tight ${view === 'all' ? styles.allDeals : ''}`} aria-label={title}>
@@ -185,11 +189,16 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
               <button type="button" onClick={() => scrollByPage(1)} aria-label="Scroll flash sale right"><ChevronRight size={18} /></button>
             </div>}
           </div>
-          <div ref={scrollRef} className={view === 'all' ? styles.grid : styles.track} role="region" aria-label={view === 'all' ? 'All flash sale products' : 'Flash Sale product carousel'} tabIndex={view === 'all' ? undefined : 0}>
-            {data.products.map(product => (
-              <FlashSaleProductCard key={product.variant_id ?? product.id} product={product} showImageFallback={showImageFallback} />
-            ))}
-          </div>
+          {view === 'all' ? (
+            <div className={styles.grid} role="region" aria-label="All flash sale products">{cards}</div>
+          ) : (
+            <div className={styles.carouselRail}>
+              <div ref={scrollRef} className={styles.track} role="region" aria-label="Flash Sale product carousel" tabIndex={0}>
+                {cards}
+              </div>
+              <RailEdgeArrows trackRef={scrollRef} label="flash sale" mobileOnly />
+            </div>
+          )}
         </div>
       </div>
     </section>
