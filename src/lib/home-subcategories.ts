@@ -44,15 +44,15 @@ function categoryGroup(categories: MedusaCategory[], id: string, handle: string,
   };
 }
 
-type HomeSubcategory = { title: string; image: string; href: string; artworkScale?: number };
+type HomeSubcategory = { title: string; artwork: string; icon: string; href: string };
 
 export const HOME_SUBCATEGORIES: readonly HomeSubcategory[] = [
-  { title: 'Coolers', image: 'cooler.jpeg', href: '/c/home-appliances/home-appliances-air-coolers' },
-  { title: 'Non-Stick Cookware', image: 'nonstickcookware.jpeg', href: '/c/non-stick-cookware' },
-  { title: 'Irons', image: 'iron.jpeg', href: '/c/home-appliances/home-appliances-iron' },
-  { title: 'Pressure Cookers', image: 'cooker.jpeg', href: '/c/kitchen-appliances/kitchen-appliances-pressure-cookers' },
-  { title: 'Mixer Grinders & Juicers', image: 'mixergrinderandjuicer.jpeg', href: '/c/kitchen-appliances/kitchen-appliances-mixer-grinders-juicer' },
-  { title: 'Mouse & Keyboard', image: 'mouse-keyboard.webp', href: '/c/mouse-keyboard', artworkScale: 0.9 },
-  { title: 'Induction & Cooktops', image: 'induction-cooktops.webp', href: '/c/kitchen-appliances/kitchen-appliances-inductions-cooktops', artworkScale: 0.9 },
-  { title: 'Kettles', image: 'kettles.webp', href: '/c/home-appliances/home-appliances-kettle', artworkScale: 0.9 },
+  { title: 'Coffee Cups & Mugs', artwork: 'coffee-cups-mugs-cutout', icon: 'subcategory-coffee-cups-and-mugs', href: '/c/kitchen-appliances/coffee-cups-%26-mugs' },
+  { title: 'Coolers', artwork: 'coolers-cutout', icon: 'subcategory-home-appliances-air-coolers', href: '/c/home-appliances/home-appliances-air-coolers' },
+  { title: 'Home Decor', artwork: 'home-decor-cutout', icon: 'subcategory-home-appliances-home-decor', href: '/c/home-appliances/home-appliances-home-decor' },
+  { title: 'Irons', artwork: 'irons-cutout', icon: 'subcategory-home-appliances-iron', href: '/c/home-appliances/home-appliances-iron' },
+  { title: 'Jewellery', artwork: 'jewellery-cutout', icon: 'category-jewellery', href: '/c/jewellery' },
+  { title: 'Non-Stick Cookwares', artwork: 'non-stick-cookware-cutout', icon: 'subcategory-kitchen-appliances-fry-pan', href: `/c/${COOKWARE_GROUP_HANDLE}` },
+  { title: 'Sassiest Health Care', artwork: 'sassiest-health-care-cutout', icon: 'subcategory-health-care-sassiest-health-care', href: '/c/health-care/health-care-sassiest-health-care' },
+  { title: 'Stationery', artwork: 'stationery-cutout', icon: 'category-stationery', href: '/c/stationery' },
 ] as const;

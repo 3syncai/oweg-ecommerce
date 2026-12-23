@@ -146,13 +146,20 @@ function ProductCarousel({
 }
 
 // Hero Banner Component
+const HERO_ARTWORK_DIRECTORY = '/main-banners/category-carousel-v1';
 const HERO_SLIDES = [
-  { src: '/main-banners/creative-v2/home-desktop.webp', mobileSrc: '/main-banners/creative-v2/home-mobile.webp', href: '/c/home-appliances', label: 'Big little home upgrades — shop the home sale, up to 80% off' },
-  { src: '/main-banners/creative-v2/bags-desktop.webp', mobileSrc: '/main-banners/creative-v2/bags-mobile.webp', href: '/c/bags', label: 'Carry a little more you — shop everyday bags' },
-  { src: '/main-banners/creative-v2/technology-desktop.webp', mobileSrc: '/main-banners/creative-v2/technology-mobile.webp', href: '/c/computer-%26-mobile-accessories', label: 'Plug into possibilities — shop computer and mobile accessories' },
-  { src: '/main-banners/creative-v2/health-desktop.webp', mobileSrc: '/main-banners/creative-v2/health-mobile.webp', href: '/c/health-care', label: 'A moment, just for you — shop Sassiest Health Care' },
-  { src: '/main-banners/creative-v2/kitchen-desktop.webp', mobileSrc: '/main-banners/creative-v2/kitchen-mobile.webp', href: '/c/kitchen-appliances', label: 'Good food. Great company. — shop kitchen appliances' },
-];
+  { artwork: 'home-appliances', href: '/c/home-appliances', label: 'Explore Home Appliances' },
+  { artwork: 'kitchen-appliances', href: '/c/kitchen-appliances', label: 'Explore Kitchen Appliances' },
+  { artwork: 'beauty-personal-care', href: '/c/beauty-%26-personal-care', label: 'Explore Beauty & Personal Care' },
+  { artwork: 'toys-games', href: '/c/toys-%26-games', label: 'Explore Toys & Games' },
+  { artwork: 'stationery', href: '/c/stationery', label: 'Explore Stationery' },
+  { artwork: 'home-utilities', href: '/c/home-appliances/home-utilities', label: 'Explore Home Utilities' },
+].map(({ artwork, href, label }) => ({
+  src: `${HERO_ARTWORK_DIRECTORY}/${artwork}-desktop.webp`,
+  mobileSrc: `${HERO_ARTWORK_DIRECTORY}/${artwork}-mobile.webp`,
+  href,
+  label,
+}));
 
 /**
  * Full-width banner that keeps the artwork's own aspect ratio, so images are
@@ -292,7 +299,7 @@ function HeroBanner() {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* One responsive image stage; preserve the complete supplied SVG artwork. */}
+      {/* Each viewport uses its own WebP composition within the same responsive stage. */}
       <div className={`${styles.heroStage} relative w-full`}>
         {!heroReady && (
           <div className="absolute inset-0 z-10 bg-gradient-to-r from-gray-100 via-gray-50 to-gray-100 animate-pulse" />
@@ -404,7 +411,6 @@ function PromoBanners() {
   );
 }
 
-/** Supplied artwork includes its own label and frame. */
 function CategoryStrip() {
   return (
     <section id="home-categories" className={`oweg-section-tight ${styles.categories}`}>
@@ -422,13 +428,18 @@ function CategoryStrip() {
               prefetch={false}
               className={`group ${styles.categoryTile}`}
             >
-              {/* Pre-sized local assets avoid sending full artwork for a small tile. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/subcategory-banners/responsive/${cat.image.replace(/\.[^.]+$/, '')}-160.webp`}
-                srcSet={[160, 240, 320].map(width => `/subcategory-banners/responsive/${cat.image.replace(/\.[^.]+$/, '')}-${width}.webp ${width}w`).join(', ')}
-                alt={cat.title} width={1145} height={1536} loading="lazy" decoding="async"
-                sizes="(max-width: 639px) 72px, 104px" className={styles.categoryArtwork}
-                style={cat.artworkScale ? { transform: `scale(${cat.artworkScale})` } : undefined} />
+              <span className={styles.categoryPhoto}>
+                {/* Display the photo above the embedded label so the visible label can scale independently. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/subcategory-banners/responsive/${cat.artwork}-160.webp`}
+                  srcSet={[160, 240, 320].map(width => `/subcategory-banners/responsive/${cat.artwork}-${width}.webp ${width}w`).join(', ')}
+                  alt="" width={240} height={320} loading="lazy" decoding="async"
+                  sizes="clamp(100px, 8.7vw, 120px)" className={styles.categoryArtwork} />
+              </span>
+              <span className={styles.categoryLabel}>
+                <Image src={`/icons/catalog/${cat.icon}.svg`} alt="" width={24} height={24} className={styles.categoryIcon} />
+                <span>{cat.title}</span>
+              </span>
             </CategoryLink>
           ))}
         </div>
