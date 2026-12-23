@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, MapPin, Pause, Play, UserRound
 import styles from './HomePage.module.css';
 import { useQuery } from '@tanstack/react-query';
 import { ProductCard } from '@/components/modules/ProductCard';
+import { RailEdgeArrows } from '@/components/modules/RailEdgeArrows';
 import { useDeliveryLocation } from "@/contexts/DeliveryLocationProvider";
 import { useAuth } from '@/contexts/AuthProvider';
 import { normalizeBrandKey, resolveBrandLogo, getCollectionLogoUrl, getCollectionLogoScale } from '@/lib/brand-logos';
@@ -87,7 +88,7 @@ function ProductCarousel({
             <button
               type="button"
               onClick={() => scroll('left')}
-              className="oweg-rail-btn hidden sm:inline-flex"
+              className={`oweg-rail-btn ${styles.productDesktopArrow}`}
               aria-label={`Scroll ${title} left`}
             >
               <ChevronLeft className="w-4.5 h-4.5" />
@@ -95,50 +96,53 @@ function ProductCarousel({
             <button
               type="button"
               onClick={() => scroll('right')}
-              className="oweg-rail-btn hidden sm:inline-flex"
+              className={`oweg-rail-btn ${styles.productDesktopArrow}`}
               aria-label={`Scroll ${title} right`}
             >
               <ChevronRight className="w-4.5 h-4.5" />
             </button>
           </div>
         </div>
-        <div
-          ref={scrollRef}
-          className="oweg-rail oweg-rail-bleed scrollbar-hidden"
-          role="region"
-          aria-label={`${title} product carousel`}
-        >
-          {loading
-            ? skeletonCards
-            : [...products]
-                .sort((a, b) => {
-                  // Sort in-stock products first, out-of-stock last
-                  const aInStock = typeof a.inventory_quantity === 'number' && a.inventory_quantity > 0;
-                  const bInStock = typeof b.inventory_quantity === 'number' && b.inventory_quantity > 0;
-                  if (aInStock && !bInStock) return -1;
-                  if (!aInStock && bInStock) return 1;
-                  return 0;
-                })
-                .map((product) => (
-                  <div key={product.id} className="oweg-rail-item">
-                    <ProductCard
-                      id={product.id}
-                      name={product.name}
-                      image={product.image}
-                      price={product.price}
-                      mrp={product.mrp}
-                      discount={product.discount}
-                      limitedDeal={product.limitedDeal}
-                      variant_id={product.variant_id}
-                      variant_count={product.variant_count}
-                      handle={product.handle}
-                      sourceTag={sourceTag}
-                      inventory_quantity={product.inventory_quantity}
-                      showImageFallback
-                      prefetch={false}
-                    />
-                  </div>
-                ))}
+        <div className={styles.productRail}>
+          <div
+            ref={scrollRef}
+            className="oweg-rail oweg-rail-bleed scrollbar-hidden"
+            role="region"
+            aria-label={`${title} product carousel`}
+          >
+            {loading
+              ? skeletonCards
+              : [...products]
+                  .sort((a, b) => {
+                    // Sort in-stock products first, out-of-stock last
+                    const aInStock = typeof a.inventory_quantity === 'number' && a.inventory_quantity > 0;
+                    const bInStock = typeof b.inventory_quantity === 'number' && b.inventory_quantity > 0;
+                    if (aInStock && !bInStock) return -1;
+                    if (!aInStock && bInStock) return 1;
+                    return 0;
+                  })
+                  .map((product) => (
+                    <div key={product.id} className="oweg-rail-item">
+                      <ProductCard
+                        id={product.id}
+                        name={product.name}
+                        image={product.image}
+                        price={product.price}
+                        mrp={product.mrp}
+                        discount={product.discount}
+                        limitedDeal={product.limitedDeal}
+                        variant_id={product.variant_id}
+                        variant_count={product.variant_count}
+                        handle={product.handle}
+                        sourceTag={sourceTag}
+                        inventory_quantity={product.inventory_quantity}
+                        showImageFallback
+                        prefetch={false}
+                      />
+                    </div>
+                  ))}
+          </div>
+          {!loading && <RailEdgeArrows trackRef={scrollRef} label={title} mobileOnly />}
         </div>
       </div>
     </section>
@@ -412,6 +416,8 @@ function PromoBanners() {
 }
 
 function CategoryStrip() {
+  const trackRef = useRef<HTMLDivElement>(null);
+
   return (
     <section id="home-categories" className={`oweg-section-tight ${styles.categories}`}>
       <div className="oweg-container">
@@ -420,28 +426,31 @@ function CategoryStrip() {
             <h2 className="oweg-title">Shop by Sub-Category</h2>
           </div>
         </div>
-        <div className={styles.categoryGrid} role="region" aria-label="Shop subcategories" tabIndex={0}>
-          {HOME_SUBCATEGORIES.map((cat) => (
-            <CategoryLink
-              key={cat.href}
-              href={cat.href}
-              prefetch={false}
-              className={`group ${styles.categoryTile}`}
-            >
-              <span className={styles.categoryPhoto}>
-                {/* Display the photo above the embedded label so the visible label can scale independently. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/subcategory-banners/responsive/${cat.artwork}-160.webp`}
-                  srcSet={[160, 240, 320].map(width => `/subcategory-banners/responsive/${cat.artwork}-${width}.webp ${width}w`).join(', ')}
-                  alt="" width={240} height={320} loading="lazy" decoding="async"
-                  sizes="clamp(100px, 8.7vw, 120px)" className={styles.categoryArtwork} />
-              </span>
-              <span className={styles.categoryLabel}>
-                <Image src={`/icons/catalog/${cat.icon}.svg`} alt="" width={24} height={24} className={styles.categoryIcon} />
-                <span>{cat.title}</span>
-              </span>
-            </CategoryLink>
-          ))}
+        <div className={styles.categoryRail}>
+          <div ref={trackRef} className={styles.categoryGrid} role="region" aria-label="Shop subcategories" tabIndex={0}>
+            {HOME_SUBCATEGORIES.map((cat) => (
+              <CategoryLink
+                key={cat.href}
+                href={cat.href}
+                prefetch={false}
+                className={`group ${styles.categoryTile}`}
+              >
+                <span className={styles.categoryPhoto}>
+                  {/* Keep the photo separate so the visible label can scale independently. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/subcategory-banners/responsive/${cat.artwork}-160.webp`}
+                    srcSet={[160, 240, 320].map(width => `/subcategory-banners/responsive/${cat.artwork}-${width}.webp ${width}w`).join(', ')}
+                    alt="" width={240} height={320} loading="lazy" decoding="async"
+                    sizes="clamp(96px, 8.3vw, 114px)" className={styles.categoryArtwork} />
+                </span>
+                <span className={styles.categoryLabel}>
+                  <Image src={`/icons/catalog/${cat.icon}.svg`} alt="" width={24} height={24} className={styles.categoryIcon} />
+                  <span>{cat.title}</span>
+                </span>
+              </CategoryLink>
+            ))}
+          </div>
+          <RailEdgeArrows trackRef={trackRef} label="subcategories" />
         </div>
       </div>
     </section>
@@ -482,6 +491,8 @@ export default function HomePage({
   const [placeLoading, setPlaceLoading] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+
+  const brandRailRef = useRef<HTMLDivElement>(null);
 
   const homeFeedQuery = useQuery({
     queryKey: ['home-feed'],
@@ -816,34 +827,37 @@ export default function HomePage({
                   <p className="oweg-subtle mt-1">Familiar names. Fresh possibilities.</p>
                 </div>
               </div>
-              <div className="oweg-rail oweg-rail-bleed scrollbar-hidden">
-                {brandCollections.map((brand) => {
-                  const logo = resolveBrandLogo({
-                    title: brand.title,
-                    handle: brand.handle,
-                    logoUrl: getCollectionLogoUrl(brand.metadata),
-                    logoScale: getCollectionLogoScale(brand.metadata),
-                  });
-                  const slug = brand.handle || normalizeBrandKey(brand.title) || brand.id;
-                  return (
-                    <Link
-                      key={brand.id}
-                      href={`/brands/${encodeURIComponent(slug)}?from=home`}
-                      className="oweg-surface-card group flex h-24 w-[150px] items-center justify-center overflow-hidden px-3 py-2 transition hover:-translate-y-1 hover:shadow-[var(--oweg-shadow-md)] sm:w-[170px]"
-                    >
-                      <BrandLogoImage
-                        src={logo.src}
-                        alt={brand.title || 'Brand logo'}
-                        scale={logo.scale}
-                        maxWidth={136}
-                        maxHeight={64}
-                        parentMaxWidth={144}
-                        parentMaxHeight={72}
-                        onError={brandLogoFallbackHandler}
-                      />
-                    </Link>
-                  );
-                })}
+              <div className={styles.productRail}>
+                <div ref={brandRailRef} className="oweg-rail oweg-rail-bleed scrollbar-hidden" role="region" aria-label="Top brands">
+                  {brandCollections.map((brand) => {
+                    const logo = resolveBrandLogo({
+                      title: brand.title,
+                      handle: brand.handle,
+                      logoUrl: getCollectionLogoUrl(brand.metadata),
+                      logoScale: getCollectionLogoScale(brand.metadata),
+                    });
+                    const slug = brand.handle || normalizeBrandKey(brand.title) || brand.id;
+                    return (
+                      <Link
+                        key={brand.id}
+                        href={`/brands/${encodeURIComponent(slug)}?from=home`}
+                        className="oweg-surface-card group flex h-24 w-[150px] items-center justify-center overflow-hidden px-3 py-2 transition hover:-translate-y-1 hover:shadow-[var(--oweg-shadow-md)] sm:w-[170px]"
+                      >
+                        <BrandLogoImage
+                          src={logo.src}
+                          alt={brand.title || 'Brand logo'}
+                          scale={logo.scale}
+                          maxWidth={136}
+                          maxHeight={64}
+                          parentMaxWidth={144}
+                          parentMaxHeight={72}
+                          onError={brandLogoFallbackHandler}
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+                <RailEdgeArrows trackRef={brandRailRef} label="top brands" mobileOnly />
               </div>
             </div>
           </section>

@@ -49,10 +49,14 @@ type HomeSubcategory = { title: string; artwork: string; icon: string; href: str
 export const HOME_SUBCATEGORIES: readonly HomeSubcategory[] = [
   { title: 'Coffee Cups & Mugs', artwork: 'coffee-cups-mugs-cutout', icon: 'subcategory-coffee-cups-and-mugs', href: '/c/kitchen-appliances/coffee-cups-%26-mugs' },
   { title: 'Coolers', artwork: 'coolers-cutout', icon: 'subcategory-home-appliances-air-coolers', href: '/c/home-appliances/home-appliances-air-coolers' },
+  { title: 'Pressure Cookers', artwork: 'pressure-cookers-photo', icon: 'subcategory-kitchen-appliances-pressure-cookers', href: '/c/kitchen-appliances/kitchen-appliances-pressure-cooker' },
   { title: 'Home Decor', artwork: 'home-decor-cutout', icon: 'subcategory-home-appliances-home-decor', href: '/c/home-appliances/home-appliances-home-decor' },
   { title: 'Irons', artwork: 'irons-cutout', icon: 'subcategory-home-appliances-iron', href: '/c/home-appliances/home-appliances-iron' },
+  { title: 'Kettles', artwork: 'kettles-photo', icon: 'subcategory-home-appliances-kettles', href: '/c/home-appliances/home-appliances-kettles' },
   { title: 'Jewellery', artwork: 'jewellery-cutout', icon: 'category-jewellery', href: '/c/jewellery' },
   { title: 'Non-Stick Cookwares', artwork: 'non-stick-cookware-cutout', icon: 'subcategory-kitchen-appliances-fry-pan', href: `/c/${COOKWARE_GROUP_HANDLE}` },
+  { title: 'Mixers & Juicers', artwork: 'mixer-grinders-photo', icon: 'subcategory-kitchen-appliances-mixer-grinders-juicer', href: '/c/kitchen-appliances/kitchen-appliances-mixer-grinders-juicer' },
   { title: 'Sassiest Health Care', artwork: 'sassiest-health-care-cutout', icon: 'subcategory-health-care-sassiest-health-care', href: '/c/health-care/health-care-sassiest-health-care' },
   { title: 'Stationery', artwork: 'stationery-cutout', icon: 'category-stationery', href: '/c/stationery' },
+  { title: 'Mouse & Keyboard', artwork: 'mouse-keyboard-photo', icon: 'subcategory-computer-mobile-accessories-keyboards', href: `/c/${COMPUTER_INPUT_GROUP_HANDLE}` },
 ] as const;
