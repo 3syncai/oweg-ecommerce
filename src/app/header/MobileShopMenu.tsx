@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight, BadgePercent, ChevronRight, CircleHelp, Headphones, House, LayoutGrid, Menu, PackageCheck, Phone, ShieldCheck, ShoppingBag, Star, Tag, X } from "lucide-react";
 import { CategoryLink } from "@/components/modules/CategoryNavigation";
 import { requestMobileCategories } from "@/components/mobile/mobile-category-navigation";
-import { HOME_SUBCATEGORIES } from "@/lib/home-subcategories";
+import { COMPUTER_INPUT_GROUP_HANDLE, COOKWARE_GROUP_HANDLE } from "@/lib/home-subcategories";
 import styles from "./HeaderNavigation.module.css";
 import { defaultMobileMenu, parseMobileMenu } from "../../../my-medusa-store/src/shared/mobile-shop-menu";
 
@@ -16,24 +16,19 @@ const icons: Record<string, typeof Tag> = {
   "/privacy-policy": ShieldCheck, "/contact": Phone,
 };
 
-const categoryArt: Record<string, string> = {
-  "cooler.jpeg": "cooler",
-  "nonstickcookware.jpeg": "cookware",
-  "iron.jpeg": "iron",
-  "cooker.jpeg": "pressure-cooker",
-  "mixergrinderandjuicer.jpeg": "mixer",
-  "mouse-keyboard.webp": "keyboard-mouse",
-};
+const topCategories = [
+  { title: "Coolers", artwork: "cooler", href: "/c/home-appliances/home-appliances-air-coolers" },
+  { title: "Non-Stick Cookware", artwork: "cookware", href: `/c/${COOKWARE_GROUP_HANDLE}` },
+  { title: "Irons", artwork: "iron", href: "/c/home-appliances/home-appliances-iron" },
+  { title: "Pressure Cookers", artwork: "pressure-cooker", href: "/c/kitchen-appliances/kitchen-appliances-pressure-cookers" },
+  { title: "Mixer Grinders & Juicers", artwork: "mixer", href: "/c/kitchen-appliances/kitchen-appliances-mixer-grinders-juicer" },
+  { title: "Mouse & Keyboard", artwork: "keyboard-mouse", href: `/c/${COMPUTER_INPUT_GROUP_HANDLE}` },
+];
 
 const supportResources = [
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Contact Us", href: "/contact" },
 ];
-
-const topCategories = HOME_SUBCATEGORIES.flatMap(category => {
-  const artwork = categoryArt[category.image];
-  return artwork ? [{ ...category, artwork }] : [];
-});
 
 type DrawerSwipe = { pointerId: number; x: number; y: number; dragging: boolean };
 
