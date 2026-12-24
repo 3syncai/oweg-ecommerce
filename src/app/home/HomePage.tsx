@@ -172,6 +172,7 @@ const HERO_SLIDES = [
 function BannerTile({
   src,
   href,
+  onClick,
   alt,
   priority = false,
   ratio = '3.28',
@@ -179,28 +180,44 @@ function BannerTile({
   className = '',
 }: {
   src: string;
-  href: string;
   alt: string;
   priority?: boolean;
   ratio?: string;
   sizes?: string;
   className?: string;
-}) {
+} & (
+  | { href: string; onClick?: never }
+  | { href?: never; onClick: () => void }
+)) {
+  const tileClass = `oweg-media group block w-full ${className}`;
+  const image = (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+      sizes={sizes}
+      priority={priority}
+    />
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-label={`${alt} — scroll to top`}
+        className={`${tileClass} cursor-pointer`} style={{ aspectRatio: ratio }}>
+        {image}
+      </button>
+    );
+  }
+
   return (
     <CategoryLink
       href={href}
       aria-label={alt}
-      className={`oweg-media group block w-full ${className}`}
+      className={tileClass}
       style={{ aspectRatio: ratio }}
     >
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]"
-        sizes={sizes}
-        priority={priority}
-      />
+      {image}
     </CategoryLink>
   );
 }
@@ -367,25 +384,24 @@ function HeroBanner() {
 function PromoBanners() {
   const banners = [
     {
-      image: '/Inductions_Cooktops_banner.png',
-      href: '/c/inductions-%26-cooktops',
+      image: '/page-banners/ovens-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-electric-ovens',
+      alt: 'Shop electric ovens',
+    },
+    {
+      image: '/page-banners/knife-sets-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-knife-sets',
+      alt: 'Shop knife sets',
+    },
+    {
+      image: '/page-banners/hand-blender-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-hand-blenders',
+      alt: 'Shop hand blenders',
+    },
+    {
+      image: '/page-banners/inductions-cooktops-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-inductions-cooktops',
       alt: 'Shop inductions and cooktops',
-
-    },
-    {
-      image: '/Iron_banner.png',
-      href: '/c/iron',
-      alt: 'Shop irons',
-    },
-    {
-      image: '/kettles_banner.png',
-      href: '/c/kettles',
-      alt: 'Shop kettles',
-    },
-    {
-      image: '/Gas_Stoves_Hobs_banner.png',
-      href: '/c/gas-stoves-%26-hobs',
-      alt: 'Shop gas stoves and hobs',
     },
   ];
 
@@ -394,8 +410,8 @@ function PromoBanners() {
       <div className="oweg-container">
         <div className="oweg-section-head">
           <div>
-            <p className={styles.eyebrow}>Make room for the everyday</p>
-            <h2 className="oweg-title">A little kitchen inspiration</h2>
+            <p className={styles.eyebrow}>Elevate your everyday</p>
+            <h2 className="oweg-title">Everything Your Kitchen Deserves</h2>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -405,7 +421,7 @@ function PromoBanners() {
               src={banner.image}
               href={banner.href}
               alt={banner.alt}
-              ratio="2.41"
+              ratio="915 / 380"
               sizes="(min-width: 1024px) 25vw, 50vw"
             />
           ))}
@@ -683,8 +699,8 @@ export default function HomePage({
             />
             <BannerTile
               src="/page-banners/coupon-wide-v3.webp"
-              href="/coupon-policy"
-              alt="Use OWEG10 on your first purchase — view coupon terms"
+              onClick={() => window.scrollTo({ top: 0, left: 0 })}
+              alt="Use OWEG10 on your first purchase"
               ratio="1600 / 537"
               sizes="(min-width: 640px) 50vw, 100vw"
             />
