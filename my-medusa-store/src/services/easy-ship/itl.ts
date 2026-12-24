@@ -690,6 +690,27 @@ export class ItlProvider implements EasyShipProvider {
       payload,
       { orderType: "reverse" }
     )
+    // Reverse pickup is from the customer; the vendor warehouse receives the parcel.
+    const customerName = String(payload.pickup_customer_name || "Customer").trim() || "Customer"
+    const customerPhone = phone10(payload.pickup_phone)
+    shipment.name = customerName.slice(0, 80)
+    shipment.add = String(payload.pickup_address || "Address").slice(0, 120)
+    shipment.add2 = String(payload.pickup_address_2 || "").slice(0, 120)
+    shipment.pin = String(payload.pickup_pincode || "").replace(/\D/g, "")
+    shipment.city = String(payload.pickup_city || "")
+    shipment.state = String(payload.pickup_state || "")
+    shipment.phone = customerPhone
+    shipment.alt_phone = customerPhone
+    shipment.email = String(payload.pickup_email || "")
+    shipment.billing_name = customerName.slice(0, 80)
+    shipment.billing_add = String(payload.pickup_address || "Address").slice(0, 120)
+    shipment.billing_add2 = String(payload.pickup_address_2 || "").slice(0, 120)
+    shipment.billing_pin = String(payload.pickup_pincode || "").replace(/\D/g, "")
+    shipment.billing_city = String(payload.pickup_city || "")
+    shipment.billing_state = String(payload.pickup_state || "")
+    shipment.billing_phone = customerPhone
+    shipment.billing_email = String(payload.pickup_email || "")
+    shipment.return_address_id = String(pickupAddressId)
     // Reverse: payment prepaid only per ITL docs
     shipment.payment_mode = "Prepaid"
     shipment.cod_amount = "0"

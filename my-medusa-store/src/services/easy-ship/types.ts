@@ -1,4 +1,4 @@
-export type EasyShipProviderName = "itl" | "shiprocket"
+export type EasyShipProviderName = "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax"
 
 export type EasyShipCourier = {
   /** Explicit ITL eligibility/tax fields; absent means unverified for listing estimates. */
@@ -16,6 +16,9 @@ export type EasyShipCourier = {
   cod: boolean
   is_surface: boolean
   rating: number | null
+  /** Provider-specific service identifier used when booking the selected quote. */
+  courier_service?: string | null
+  courier_carrier?: string | null
 }
 
 export type EasyShipServiceabilityInput = {
@@ -91,7 +94,10 @@ export function getConfiguredEasyShipProviderName(): EasyShipProviderName {
   const raw = String(process.env.EASY_SHIP_PROVIDER || "itl")
     .trim()
     .toLowerCase()
-  return raw === "shiprocket" ? "shiprocket" : "itl"
+  if (raw === "shiprocket" || raw === "ekart" || raw === "xpressbees" || raw === "shadowfax") return raw
+  if (raw === "xpress bees" || raw === "xpress-bees" || raw === "xb") return "xpressbees"
+  if (raw === "shadow fax" || raw === "shadow-fax" || raw === "sfx") return "shadowfax"
+  return "itl"
 }
 
 export function getItlMode(): "dummy" | "live" {
@@ -107,5 +113,8 @@ export function easyShipDisplayName(provider?: string | null): string {
     .toLowerCase()
   if (name === "itl") return "ITL"
   if (name === "shiprocket") return "Shiprocket"
+  if (name === "ekart") return "Ekart"
+  if (name === "xpressbees") return "Xpressbees"
+  if (name === "shadowfax") return "Shadowfax"
   return name ? name.toUpperCase() : "ITL"
 }

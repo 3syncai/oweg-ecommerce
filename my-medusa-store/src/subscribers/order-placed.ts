@@ -14,6 +14,7 @@ import { acceptanceDeadline, reassignmentAcceptanceDeadline } from "../lib/vendo
 import { withVendorOrderAssignmentLock } from "../lib/vendor-order-assignment-lock"
 import { isVendorVisibleOrder } from "../lib/vendor-order-visibility"
 import { normalizeOrderPublicSkus } from "../lib/order-public-sku"
+import { notifyVendorsOfNewOrder } from "../lib/notify-vendors-of-new-order"
 
 export default async function orderPlacedSubscriber({
   event: { data },
@@ -76,6 +77,12 @@ export default async function orderPlacedSubscriber({
     })
   } catch (error) {
     console.error(`[order-placed] acceptance deadline initialization failed for ${orderId}:`, error)
+  }
+
+  try {
+    await notifyVendorsOfNewOrder(orderId, orderModuleService)
+  } catch (error) {
+    console.error(`[order-placed] vendor new-order email failed for ${orderId}:`, error)
   }
 
   // 1b. Freeze commission / platform / cancel rates on the order at place time

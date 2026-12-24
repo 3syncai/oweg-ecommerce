@@ -12,6 +12,7 @@ import {
   getVendorWorkflows,
   mergeVendorWorkflowMetadata,
   normalizeTrackingStatus,
+  withCustomerShipmentMirror,
 } from "../../../../lib/vendor-order-workflow"
 import {
   buildLogisticsStatusPatch,
@@ -172,6 +173,7 @@ export async function handleItlWebhook(req: MedusaRequest, res: MedusaResponse) 
     }
   }
 
+  nextMetadata = withCustomerShipmentMirror(nextMetadata)
   await orderModuleService.updateOrders(match.id, { metadata: nextMetadata })
   console.log(
     `[ITL] Updated order ${match.id} status=${transition.status} vendor=${vendorId || "root"} self_ship=${isSelfShip}`

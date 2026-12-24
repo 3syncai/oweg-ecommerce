@@ -3,6 +3,7 @@ import test from "node:test"
 import {
   fetchPackingLabel,
   PackingLabelError,
+  resolveBookedPackingLabelProvider,
   resolvePackingLabelProvider,
 } from "./packing-label"
 
@@ -58,6 +59,11 @@ test("provider is taken from the booking platform", () => {
   assert.equal(resolvePackingLabelProvider("dtdc"), "dtdc")
   assert.equal(resolvePackingLabelProvider("envia"), "envia")
   assert.equal(resolvePackingLabelProvider("velocity"), "velocity")
+  assert.equal(resolveBookedPackingLabelProvider("shadowfax"), "shadowfax")
+  assert.equal(resolveBookedPackingLabelProvider("xpressbees"), "xpressbees")
+  assert.equal(resolveBookedPackingLabelProvider("ekart"), "ekart")
+  assert.equal(resolveBookedPackingLabelProvider("", "ITL-123"), "itl")
+  assert.throws(() => resolveBookedPackingLabelProvider("unknown-courier"), /not available/)
 })
 
 test("ITL label uses shipping/label.json and downloads the returned PDF", async () => {

@@ -549,7 +549,12 @@ const VendorOrdersContent = () => {
       replaceOrder(nextOrder)
       setDetailOrder(nextOrder)
 
-      if (withTracking) {
+      const workflow = nextOrder.vendor_workflow
+      const shouldTrack =
+        withTracking ||
+        (workflow?.shipping_method === "easy" &&
+          Boolean(workflow.shiprocket_awb || workflow.tracking_number))
+      if (shouldTrack) {
         setProcessing(`track:${order.id}`)
         try {
           const trackData = await vendorOrdersApi.track(order.id)

@@ -58,7 +58,8 @@ export const EVENTS = {
   review_request: { category: "reminders", channels: ["in_app", "push", "email"] },
   deal_alert: { category: "offers", channels: ["in_app", "push"] },
   // Vendor
-  vendor_new_order: { category: "vendor_orders", channels: ["in_app", "email"] },
+  // Vendor new-order email is sent by the dedicated SMTP mailer so it is not gated on the notification rollout.
+  vendor_new_order: { category: "vendor_orders", channels: ["in_app"] },
   vendor_acceptance_overdue: { category: "vendor_orders", channels: ["in_app", "email"] },
   vendor_order_cancelled: { category: "vendor_orders", channels: ["in_app", "email"] },
   vendor_return_requested: { category: "vendor_returns", channels: ["in_app", "email"] },

@@ -8,6 +8,7 @@ import { trackSelfShipment } from "../services/self-shipping-tracking"
 import {
   easyShipDisplayName,
   getEasyShipProvider,
+  parseEasyShipProviderName,
 } from "../services/easy-ship"
 import { shipVendorFulfillment } from "./vendor-order-fulfillment"
 import { getSharedDbPool } from "./db-pool"
@@ -26,6 +27,7 @@ import {
   getVendorWorkflows,
   mergeVendorWorkflowMetadata,
   normalizeTrackingStatus,
+  withCustomerShipmentMirror,
   summarizeTrackingPayload,
   type VendorOrderStage,
   type VendorOrderWorkflow,
@@ -73,7 +75,9 @@ async function persistWorkflow(
   patch: VendorOrderWorkflow
 ) {
   const orderModule = container.resolve(Modules.ORDER)
-  const metadata = mergeVendorWorkflowMetadata(order.metadata, vendorId, patch)
+  const metadata = withCustomerShipmentMirror(
+    mergeVendorWorkflowMetadata(order.metadata, vendorId, patch)
+  )
   await orderModule.updateOrders(order.id, { metadata })
   order.metadata = metadata
   return metadata
@@ -81,11 +85,12 @@ async function persistWorkflow(
 
 async function fetchTrackingForWorkflow(workflow: VendorOrderWorkflow) {
   if (workflow.shipping_method === "easy") {
-    const provider = getEasyShipProvider()
+    const storedProvider = parseEasyShipProviderName(workflow.shipping_provider)
+    const provider = getEasyShipProvider(storedProvider)
     const providerLabel =
       easyShipDisplayName(workflow.shipping_provider) || provider.displayName
     const trackSource =
-      workflow.shipping_provider === "shiprocket" || provider.name === "shiprocket"
+      provider.name === "shiprocket"
         ? "shiprocket"
         : "itl"
 
@@ -380,6 +385,8 @@ export async function syncVendorShipmentTracking(input: {
       stage = "in_transit"
     }
     updated = true
+  } else {
+    metadata = await persistWorkflow(container, order, vendorId, trackingStamp)
   }
 
   await recordItlTrackingEmail(order, workflow, tracking)
@@ -449,7 +456,7 @@ function itlTrackingEvent(workflow: VendorOrderWorkflow, tracking: any) {
     (workflow.stage === "delivered" || workflow.stage === "cancelled" ||
       ["delivered", "cash_collected", "cancelled", "rto_initiated", "rto_in_transit", "rto_delivered"].includes(String(workflow.shiprocket_status)))
   if (event && !staleShipped && !tracking?.error && tracking?.source === "itl" &&
-      workflow.shipping_method === "easy" && getEasyShipProvider().name === "itl" && process.env.ITL_MODE === "live") {
+      workflow.shipping_method === "easy" && (workflow.shipping_provider || getEasyShipProvider().name) === "itl" && process.env.ITL_MODE === "live") {
     return event
   }
   return null

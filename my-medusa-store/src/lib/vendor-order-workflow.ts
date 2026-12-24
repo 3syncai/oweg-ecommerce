@@ -45,6 +45,7 @@ export type VendorOrderWorkflow = {
   acceptance_timed_out_at?: string
   acceptance_alert_sent_at?: string
   acceptance_alert_unavailable_at?: string
+  new_order_email_sent_at?: string
   accepted_at?: string
   /**
    * Vendor-facing order number for this seller's slice of a cart.
@@ -1066,9 +1067,91 @@ export async function updateVendorOrderWorkflow(
   } catch {
     latestMetadata = order.metadata
   }
-  const metadata = mergeVendorWorkflowMetadata(latestMetadata, vendorId, patch)
+  const metadata = withCustomerShipmentMirror(
+    mergeVendorWorkflowMetadata(latestMetadata, vendorId, patch)
+  )
   await orderModuleService.updateOrders(order.id, { metadata })
   return metadata
+}
+
+const CUSTOMER_STATUS_RANK: Record<string, number> = {
+  cancelled: 0,
+  not_shipped: 1,
+  created: 2,
+  awb_assigned: 3,
+  label_generated: 4,
+  manifested: 5,
+  ready_to_ship: 6,
+  pickup_scheduled: 7,
+  pickup_initiated: 8,
+  picked_up: 9,
+  shipped: 10,
+  in_transit: 11,
+  ndr: 12,
+  out_for_delivery: 13,
+  rto_initiated: 14,
+  rto_in_transit: 15,
+  rto_delivered: 16,
+  delivered: 20,
+  cash_collected: 21,
+}
+
+function customerStatusRank(status: string) {
+  return CUSTOMER_STATUS_RANK[status] ?? 2
+}
+
+/** Customer, vendor, and admin all read one courier status from the vendor slices. */
+export function customerFacingShipment(metadata?: Record<string, unknown> | null) {
+  const workflows = Object.values(getVendorWorkflows(metadata)).filter(
+    (workflow) => workflow?.shipping_method === "easy" || workflow?.shipping_method === "self"
+  )
+  const slices = workflows
+    .map((workflow) => ({
+      status: normalizeTrackingStatus(workflow.shiprocket_status || ""),
+      awb: String(workflow.shiprocket_awb || workflow.tracking_number || workflow.self_awb || "").trim(),
+      deliveredAt:
+        typeof workflow.shiprocket_delivered_at === "string" ? workflow.shiprocket_delivered_at : "",
+    }))
+    .filter((slice) => slice.status || slice.awb)
+
+  if (!slices.length) return null
+
+  const active = slices.filter((slice) => slice.status !== "cancelled")
+  const pool = active.length ? active : slices
+  const allDelivered = pool.every(
+    (slice) => slice.status === "delivered" || slice.status === "cash_collected"
+  )
+  const chosen = pool.reduce((best, slice) =>
+    customerStatusRank(slice.status || "created") < customerStatusRank(best.status || "created")
+      ? slice
+      : best
+  )
+  const awbs = [...new Set(pool.map((slice) => slice.awb).filter(Boolean))]
+  const deliveredAt = pool
+    .map((slice) => slice.deliveredAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1)
+
+  return {
+    status: allDelivered ? "delivered" : chosen.status || "created",
+    awb: awbs.length === 1 ? awbs[0] : "",
+    delivered_at: allDelivered ? deliveredAt || null : null,
+  }
+}
+
+export function withCustomerShipmentMirror(
+  metadata: Record<string, unknown> | null | undefined
+) {
+  const base = { ...(metadata || {}) }
+  const snapshot = customerFacingShipment(base)
+  if (!snapshot?.status) return base
+  return {
+    ...base,
+    shiprocket_status: snapshot.status,
+    ...(snapshot.awb ? { shiprocket_awb: snapshot.awb } : {}),
+    ...(snapshot.delivered_at ? { shiprocket_delivered_at: snapshot.delivered_at } : {}),
+  }
 }
 
 export function buildShiprocketForwardPayload(

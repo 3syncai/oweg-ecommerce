@@ -10,6 +10,7 @@ import {
   getVendorWorkflows,
   mergeVendorWorkflowMetadata,
   resolveVendorIdFromShipmentMetadata,
+  withCustomerShipmentMirror,
 } from "../../../../lib/vendor-order-workflow"
 
 function normalizeStatus(status: string) {
@@ -143,7 +144,7 @@ export async function handleShiprocketWebhook(req: MedusaRequest, res: MedusaRes
         })
       }
       await orderModuleService.updateOrders(match.id, {
-        metadata: nextMetadata,
+        metadata: withCustomerShipmentMirror(nextMetadata),
       })
       console.log(
         `[Order] Updated order ${match.id} metadata with status ${status} vendor=${vendorId || "unresolved"} self_ship=${isSelfShip}`

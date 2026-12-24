@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthProvider";
 import type { OrderItem } from "@/lib/order-types";
+import { getShiprocketStatus } from "@/lib/order-utils";
 
 export type AccountOrder = {
   id: string;
@@ -72,11 +73,7 @@ export function hasActiveOrderReturn(
 export function resolveOrderBucket(order: AccountOrder): AccountOrderBucket {
   const status = (order.status || "").toLowerCase();
   const fulfillment = (order.fulfillment_status || "").toLowerCase();
-  const metadata = order.metadata || {};
-  const shiprocketStatus =
-    typeof metadata.shiprocket_status === "string"
-      ? metadata.shiprocket_status.toLowerCase()
-      : "";
+  const shiprocketStatus = getShiprocketStatus(order);
   const returnStatus = getOrderReturnRequestStatus(order);
 
   if (status === "canceled" || status === "cancelled") {

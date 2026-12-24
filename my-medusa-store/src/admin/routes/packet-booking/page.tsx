@@ -45,8 +45,11 @@ type QueueItem = {
 }
 
 type Courier = {
+  provider: "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax"
+  test_mode?: boolean
   courier_id: number
   courier_name: string
+  courier_service?: string | null
   rate: number | null
   etd: string | null
   freight_charge: number | null
@@ -207,7 +210,7 @@ const PacketBookingPage = () => {
   const [detailLoading, setDetailLoading] = useState(false)
   const [booking, setBooking] = useState(false)
   const [cancelling, setCancelling] = useState(false)
-  const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null)
+  const [selectedCourierId, setSelectedCourierId] = useState<string | null>(null)
   const [pkg, setPkg] = useState({
     weight: "",
     length: "",
@@ -271,7 +274,7 @@ const PacketBookingPage = () => {
   const openBooking = async (item: QueueItem) => {
     setSelected(item)
     setDetail(null)
-    setSelectedCourierId(item.preferred_courier_id || null)
+    setSelectedCourierId(null)
     setPkg({
       weight: item.package_weight != null ? String(item.package_weight) : "",
       length: item.package_length != null ? String(item.package_length) : "",
@@ -289,7 +292,7 @@ const PacketBookingPage = () => {
         height: String(data.package?.height ?? ""),
       })
       setSelectedCourierId(
-        data.workflow?.easy_courier_id || data.couriers?.[0]?.courier_id || null
+        data.couriers?.[0] ? `${data.couriers[0].provider}:${data.couriers[0].courier_id}` : null
       )
     } catch (e: any) {
       toast.error(e?.message || "Failed to open booking")
@@ -307,9 +310,9 @@ const PacketBookingPage = () => {
       setDetail(data)
       if (
         selectedCourierId == null ||
-        !data.couriers?.some((c) => c.courier_id === selectedCourierId)
+        !data.couriers?.some((c) => `${c.provider}:${c.courier_id}` === selectedCourierId)
       ) {
-        setSelectedCourierId(data.couriers?.[0]?.courier_id ?? null)
+        setSelectedCourierId(data.couriers?.[0] ? `${data.couriers[0].provider}:${data.couriers[0].courier_id}` : null)
       }
       if (data.already_booked) {
         toast.success("Status refreshed")
@@ -330,7 +333,7 @@ const PacketBookingPage = () => {
       toast.error("Select a courier first")
       return
     }
-    const courier = detail?.couriers?.find((c) => c.courier_id === selectedCourierId)
+    const courier = detail?.couriers?.find((c) => `${c.provider}:${c.courier_id}` === selectedCourierId)
     setBooking(true)
     try {
       const res = await fetch(
@@ -340,8 +343,10 @@ const PacketBookingPage = () => {
           credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            courier_id: selectedCourierId,
+            courier_id: courier?.courier_id,
+            provider: courier?.provider,
             courier_partner_name: courier?.courier_name,
+            courier_service: courier?.courier_service,
             rate: courier?.rate ?? courier?.freight_charge,
             weight: Number(pkg.weight) || undefined,
             length: Number(pkg.length) || undefined,
@@ -386,7 +391,7 @@ const PacketBookingPage = () => {
         dummy
           ? `Clear dummy booking ${awb}? You can then book on live ITL.`
           : awb
-            ? `Cancel AWB ${awb} on ITL? You can rebook after.`
+            ? `Cancel AWB ${awb} with its delivery provider? You can rebook after.`
             : "Cancel this Easy Ship booking?"
       )
     ) {
@@ -406,7 +411,7 @@ const PacketBookingPage = () => {
       setTab("open")
       const refreshed = await fetchDetail(selected, pkg)
       setDetail(refreshed)
-      setSelectedCourierId(refreshed.couriers?.[0]?.courier_id ?? null)
+      setSelectedCourierId(refreshed.couriers?.[0] ? `${refreshed.couriers[0].provider}:${refreshed.couriers[0].courier_id}` : null)
       await loadQueue()
     } catch (e: any) {
       toast.error(e?.message || "Cancel failed")
@@ -434,7 +439,7 @@ const PacketBookingPage = () => {
   const trackingLabel = humanizeStatus(trackingRaw)
   const activities = detail?.tracking?.tracking_data?.shipment_track_activities || []
   const selectedCourier = useMemo(
-    () => detail?.couriers?.find((c) => c.courier_id === selectedCourierId) || null,
+    () => detail?.couriers?.find((c) => `${c.provider}:${c.courier_id}` === selectedCourierId) || null,
     [detail?.couriers, selectedCourierId]
   )
 
@@ -445,7 +450,7 @@ const PacketBookingPage = () => {
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <Heading level="h1">Packet Booking</Heading>
             <Badge size="2xsmall" color="blue">
-              Easy Ship · ITL
+              Easy Ship · Delivery providers
             </Badge>
           </div>
           <Text size="small" className="text-ui-fg-subtle">
@@ -924,7 +929,7 @@ const PacketBookingPage = () => {
                           <div>
                             <Text weight="plus">Courier options</Text>
                             <Text size="small" className="text-ui-fg-subtle">
-                              Live ITL totals = freight + COD fee + GST
+                              Rates from configured delivery providers
                               {selectedCourier
                                 ? ` · ${selectedCourier.courier_name}`
                                 : ""}
@@ -952,15 +957,24 @@ const PacketBookingPage = () => {
                           </div>
                         ) : null}
 
-                        <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
-                          {(detail.couriers || []).map((c) => {
-                            const active = selectedCourierId === c.courier_id
+                        <div className="max-h-96 space-y-4 overflow-y-auto pr-0.5">
+                          {Array.from(new Set((detail.couriers || []).map((c) => c.provider))).map((provider) => (
+                            <section key={provider} aria-label={`${provider === "itl" ? "ITL" : provider === "shiprocket" ? "Shiprocket" : provider === "ekart" ? "Ekart" : provider === "xpressbees" ? "Xpressbees" : provider === "shadowfax" ? "Shadowfax" : provider} courier rates`}>
+                              <div className="mb-2 flex items-center gap-2">
+                                <Text weight="plus">{provider === "itl" ? "ITL" : provider === "shiprocket" ? "Shiprocket" : provider === "ekart" ? "Ekart" : provider === "xpressbees" ? "Xpressbees" : provider === "shadowfax" ? "Shadowfax" : provider}</Text>
+                                <Text size="small" className="text-ui-fg-muted">
+                                  {(detail.couriers || []).filter((c) => c.provider === provider).length} options
+                                </Text>
+                              </div>
+                              <div className="space-y-1.5">
+                          {(detail.couriers || []).filter((c) => c.provider === provider).map((c) => {
+                            const active = selectedCourierId === `${c.provider}:${c.courier_id}`
                             const total = c.rate ?? c.freight_charge
                             return (
                               <button
-                                key={c.courier_id}
+                                key={`${c.provider}:${c.courier_id}`}
                                 type="button"
-                                onClick={() => setSelectedCourierId(c.courier_id)}
+                                onClick={() => setSelectedCourierId(`${c.provider}:${c.courier_id}`)}
                                 className={`flex w-full items-start justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ${
                                   active
                                     ? "border-ui-fg-interactive bg-ui-bg-interactive/10 ring-1 ring-ui-fg-interactive/30"
@@ -969,7 +983,7 @@ const PacketBookingPage = () => {
                               >
                                 <span className="min-w-0">
                                   <span className="block font-medium">
-                                    {c.courier_name}
+                                    {c.courier_name}{c.test_mode ? " (test rates)" : ""}
                                   </span>
                                   <span className="mt-0.5 block text-xs text-ui-fg-muted">
                                     {[
@@ -1002,6 +1016,9 @@ const PacketBookingPage = () => {
                               </button>
                             )
                           })}
+                              </div>
+                            </section>
+                          ))}
                           {!detail.couriers?.length && !detail.courier_error ? (
                             <Text size="small" className="text-ui-fg-muted">
                               No couriers for this lane / package.
@@ -1045,7 +1062,7 @@ const PacketBookingPage = () => {
                     <Button
                       size="small"
                       disabled={
-                        booking || !selectedCourierId || !detail.couriers?.length
+                        booking || !selectedCourierId || !detail.couriers?.length || !!selectedCourier?.test_mode
                       }
                       isLoading={booking}
                       onClick={() => void submitBook()}
