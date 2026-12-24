@@ -575,6 +575,7 @@ const VendorReturnsPage = () => {
                                   ? ` · ${formatCurrency(item.reverse_courier_rate)}`
                                   : ""}
                                 {item.shiprocket_awb ? ` · AWB ${item.shiprocket_awb}` : ""}
+                                {item.shiprocket_status ? ` · ${String(item.shiprocket_status).replace(/_/g, " ")}` : ""}
                               </Text>
                             ) : null}
                             {item.shipping_method === "easy" &&

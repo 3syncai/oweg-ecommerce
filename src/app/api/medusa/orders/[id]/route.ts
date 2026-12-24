@@ -118,11 +118,33 @@ export async function GET(req: NextRequest, ctx: { params: { id: string } | Prom
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    try {
+      await adminFetch(`/admin/orders/${encodeURIComponent(orderId)}/refresh-tracking`, {
+        method: "POST",
+      });
+    } catch {
+      // Courier refresh is best-effort; the stored status still renders.
+    }
+
     const adminRes = await getOrderById(orderId);
     if (adminRes.ok && adminRes.data) {
       const adminOrder = extractOrder(adminRes.data);
       if (adminOrder?.summary) {
         order = { ...order, summary: adminOrder.summary };
+      }
+      if (adminOrder?.metadata && typeof adminOrder.metadata === "object") {
+        order = {
+          ...order,
+          metadata: {
+            ...((order.metadata && typeof order.metadata === "object")
+              ? (order.metadata as Record<string, unknown>)
+              : {}),
+            ...(adminOrder.metadata as Record<string, unknown>),
+          },
+          fulfillment_status:
+            (typeof adminOrder.fulfillment_status === "string" && adminOrder.fulfillment_status) ||
+            order.fulfillment_status,
+        };
       }
     }
 

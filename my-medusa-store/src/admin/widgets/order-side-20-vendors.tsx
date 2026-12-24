@@ -577,7 +577,15 @@ const OrderVendorAcceptanceWidget = () => {
                     vendor.shipping_method === "easy"
                       ? `Easy · ${
                           vendor.easy_courier_partner ||
-                          (vendor.shipping_provider === "itl" ? "ITL" : "Shiprocket")
+                          (vendor.shipping_provider === "itl"
+                            ? "ITL"
+                            : vendor.shipping_provider === "ekart"
+                              ? "Ekart"
+                              : vendor.shipping_provider === "xpressbees"
+                                ? "Xpressbees"
+                                : vendor.shipping_provider === "shadowfax"
+                                  ? "Shadowfax"
+                                  : "Shiprocket")
                         }`
                       : `Self · ${vendor.self_courier_partner || "Carrier"}`
                   }

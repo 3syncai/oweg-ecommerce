@@ -1,6 +1,12 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
-import { getEasyShipProvider } from "../../../../../services/easy-ship"
+import {
+  configuredEasyShipProviders,
+  getEasyShipProvider,
+  getItlMode,
+  parseEasyShipProviderName,
+  type EasyShipProviderName,
+} from "../../../../../services/easy-ship"
 import { bookEasyShipmentForVendor } from "../../../../../lib/easy-ship-booking"
 import {
   getItemUnitPrice,
@@ -113,7 +119,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       suggested.height
     )
 
-    const provider = getEasyShipProvider()
+    const storedProvider = parseEasyShipProviderName(workflow.shipping_provider)
+    const provider = getEasyShipProvider(storedProvider)
     const isCod = getPaymentType(order as any) === "PostPaid"
     const declaredValue = vendorItems.reduce((sum, item: any) => {
       const qty = Number(item?.quantity ?? 1) || 1
@@ -126,24 +133,43 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     let couriers: any[] = []
     let courierError: string | null = null
     let pincodeNotServiceable = false
-    try {
-      const listed = await provider.listCouriers({
-        pickup_postcode: pickup.pin_code,
-        delivery_postcode: deliveryPostcode,
-        weight,
-        length,
-        breadth,
-        height,
-        cod: isCod,
+    const configured: EasyShipProviderName[] = configuredEasyShipProviders()
+    const results = await Promise.allSettled(configured.map(async (name) => {
+      const listed = await getEasyShipProvider(name).listCouriers({
+        pickup_postcode: pickup!.pin_code, delivery_postcode: deliveryPostcode,
+        weight, length, breadth, height, cod: isCod,
         declared_value: declaredValue > 0 ? declaredValue : undefined,
       })
-      couriers = listed.couriers || []
-    } catch (e: any) {
-      courierError = e?.message || "Failed to load couriers"
-      pincodeNotServiceable =
-        e?.code === "PINCODE_NOT_SERVICEABLE" ||
-        /not serviceable|non[- ]?serviceable|no .*courier/i.test(String(e?.message || ""))
+      return listed.couriers.map(c => ({ ...c, provider: name, test_mode: name === "itl" && getItlMode() === "dummy" }))
+    }))
+    const errors: string[] = []
+    results.forEach((result, i) => {
+      if (result.status === "fulfilled") couriers.push(...result.value)
+      else errors.push(`${configured[i]}: ${result.reason?.message || "Failed to load rates"}`)
+    })
+    if (process.env.ITL_ACCESS_TOKEN && process.env.ITL_SECRET_KEY && getItlMode() !== "live")
+      errors.push("ITL is in test mode; set ITL_MODE=live to request live rates")
+    if (
+      (process.env.EKART_CLIENT_ID || process.env.EKART_USERNAME || process.env.EKART_PASSWORD) &&
+      !configured.includes("ekart")
+    ) {
+      errors.push("Ekart credentials are incomplete. Set EKART_CLIENT_ID, EKART_USERNAME and EKART_PASSWORD.")
     }
+    if (
+      (process.env.XPRESSBEES_EMAIL || process.env.XPRESSBEES_PASSWORD || process.env.XPRESSBEES_API_TOKEN) &&
+      !configured.includes("xpressbees")
+    ) {
+      errors.push("Xpressbees credentials are incomplete. Set XPRESSBEES_EMAIL and XPRESSBEES_PASSWORD.")
+    }
+    if (
+      (process.env.SHADOWFAX_API_TOKEN || process.env.SHADOWFAX_TOKEN || process.env.SHADOWFAX_API_KEY) &&
+      !configured.includes("shadowfax")
+    ) {
+      errors.push("Shadowfax credentials are incomplete. Set SHADOWFAX_API_TOKEN.")
+    }
+    if (!configured.length) errors.push("No delivery rate providers are configured")
+    courierError = errors.length ? errors.join(" · ") : null
+    pincodeNotServiceable = !couriers.length && errors.length > 0 && errors.every(e => /not serviceable|non[- ]?serviceable|no .*courier/i.test(e))
 
     const cancelled = workflow.easy_booking_status === "cancelled"
     const alreadyBooked = Boolean(
@@ -212,7 +238,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         variant_title: item.variant_title || item.variant?.title || null,
       })),
       provider: provider.name,
-      provider_label: provider.displayName,
+      provider_label: alreadyBooked ? provider.displayName : "Delivery providers",
       couriers,
       courier_error: courierError,
       pincode_not_serviceable: pincodeNotServiceable,
@@ -245,6 +271,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     if (workflow.shipping_method !== "easy") {
       return res.status(409).json({ message: "Vendor did not choose Easy Shipping" })
     }
+    const orderStatus = String((order as any).status || "").toLowerCase()
+    if (orderStatus === "canceled" || orderStatus === "cancelled") {
+      return res.status(409).json({ message: "This order is cancelled, so its packet cannot be booked" })
+    }
     if (!workflow.accepted_at && (!workflow.stage || workflow.stage === "to_accept")) {
       return res.status(409).json({
         message: "Vendor has not accepted this order yet",
@@ -262,6 +292,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const body = ((req as any).body || {}) as Record<string, unknown>
+    const selectedProvider = parseEasyShipProviderName(body.provider)
+    if (!selectedProvider) {
+      return res.status(400).json({ message: "Select a valid delivery provider" })
+    }
+    if (selectedProvider === "itl" && getItlMode() !== "live") {
+      return res.status(409).json({ message: "ITL is in test mode; live shipment booking is unavailable" })
+    }
     const courierId = Number(body.courier_id ?? workflow.easy_courier_id)
     if (!Number.isFinite(courierId) || courierId <= 0) {
       return res.status(400).json({ message: "Select a courier (courier_id)" })
@@ -286,8 +323,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       vendorProductIds,
       {
         courier_id: courierId,
+        provider: selectedProvider,
         courier_partner_name:
           (body.courier_partner_name as string) || workflow.easy_courier_partner || null,
+        courier_service: (body.courier_service as string) || null,
         rate: body.rate != null ? Number(body.rate) : workflow.easy_courier_rate,
         weight: body.weight != null ? Number(body.weight) : workflow.easy_package_weight,
         length: body.length != null ? Number(body.length) : workflow.easy_package_length,
@@ -396,7 +435,8 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
       })
     }
 
-    const provider = getEasyShipProvider()
+    const storedProvider = parseEasyShipProviderName(workflow.shipping_provider)
+    const provider = getEasyShipProvider(storedProvider)
     let providerCancel: Record<string, unknown> | null = null
     const isDummyAwb = /DUMMY|ITL-DUMMY|ITL-REV-DUMMY/i.test(awb)
     if (awb && !isDummyAwb) {

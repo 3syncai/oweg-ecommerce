@@ -1,5 +1,5 @@
 import type { MedusaRequest } from "@medusajs/framework/http"
-import { getEasyShipProvider } from "../services/easy-ship"
+import { getEasyShipProvider, type EasyShipProviderName } from "../services/easy-ship"
 import {
   buildShiprocketForwardPayload,
   pickVendorItems,
@@ -12,7 +12,9 @@ import {
 
 export type EasyShipBookInput = {
   courier_id: number
+  provider?: EasyShipProviderName
   courier_partner_name?: string | null
+  courier_service?: string | null
   rate?: number | null
   weight?: number | null
   length?: number | null
@@ -84,9 +86,9 @@ export async function bookEasyShipmentForVendor(
         : null
 
   const vendor = await retrieveVendorOrThrow(req, vendorId)
-  const vendorPickup = await ensureVendorEasyShipPickup(req, vendor)
+  const vendorPickup = await ensureVendorEasyShipPickup(req, vendor, input.provider)
   const vendorItems = pickVendorItems(order, vendorProductIds)
-  const provider = getEasyShipProvider()
+  const provider = getEasyShipProvider(input.provider)
 
   const forwardPayload = buildShiprocketForwardPayload(order, vendorItems, vendorId, {
     courier_id: courierId,
@@ -105,7 +107,13 @@ export async function bookEasyShipmentForVendor(
   }
   if (vendorPickup.address) {
     forwardPayload.pickup_pin_code = vendorPickup.pin_code
+    forwardPayload.pickup_address = vendorPickup.address
+    forwardPayload.gstin = vendorPickup.address.gstin || ""
   }
+  if (provider.name === "ekart") {
+    forwardPayload.pickup_alias = vendorPickup.pickup_location
+  }
+  if (input.courier_service) forwardPayload.courier_service = input.courier_service
 
   const created = await provider.createForwardShipment(forwardPayload)
 

@@ -70,6 +70,9 @@ const ALIASES: Record<string, PackingLabelProvider> = {
   envia: "envia",
   dtdc: "dtdc",
   shadowfax: "shadowfax",
+  "shadow fax": "shadowfax",
+  "shadow-fax": "shadowfax",
+  sfx: "shadowfax",
   velocity: "velocity",
   xpressbees: "xpressbees",
   xpress_bees: "xpressbees",
@@ -100,6 +103,20 @@ export function resolvePackingLabelProvider(value: unknown): PackingLabelProvide
   if (raw && ALIASES[raw]) return ALIASES[raw]
   const configured = text(process.env.EASY_SHIP_PROVIDER, "itl").toLowerCase()
   return ALIASES[configured] || "itl"
+}
+
+/** Use the courier that booked the packet. Do not fall back to ITL for another provider. */
+export function resolveBookedPackingLabelProvider(
+  value: unknown,
+  awb?: unknown
+): PackingLabelProvider {
+  const raw = text(value).toLowerCase()
+  if (raw) {
+    if (ALIASES[raw]) return ALIASES[raw]
+    throw new PackingLabelError(`Packing label is not available for courier "${raw}"`, 409)
+  }
+  if (/^ITL-/i.test(text(awb))) return "itl"
+  return resolvePackingLabelProvider(value)
 }
 
 function isPdf(buffer: Buffer) {

@@ -64,6 +64,7 @@ export async function listPacketBookingQueue(opts?: {
       SELECT id, display_id, metadata, currency_code, created_at
       FROM "order"
       WHERE deleted_at IS NULL
+        AND status <> 'canceled'
         AND metadata ? 'vendor_order_workflows'
         AND metadata::text ~* '"shipping_method"[[:space:]]*:[[:space:]]*"easy"'
       ORDER BY updated_at DESC NULLS LAST

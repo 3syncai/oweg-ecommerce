@@ -9,7 +9,7 @@ import {
   fetchPackingLabel,
   PackingLabelError,
   packingLabelProviderName,
-  resolvePackingLabelProvider,
+  resolveBookedPackingLabelProvider,
 } from "../../../../../services/easy-ship/packing-label"
 
 export async function OPTIONS(_req: MedusaRequest, res: MedusaResponse) {
@@ -58,7 +58,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       })
     }
 
-    const provider = resolvePackingLabelProvider(workflow.shipping_provider)
+    const provider = resolveBookedPackingLabelProvider(workflow.shipping_provider, awb)
     const label = await fetchPackingLabel({
       provider,
       awb,
