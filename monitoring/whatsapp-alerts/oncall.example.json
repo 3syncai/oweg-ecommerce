@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to oncall.json (git-ignored). Edited live: no restart needed. Indian mobile numbers only. severities defaults to [\"critical\"]; add \"warning\" to also receive warnings. Set active=false to pause someone without deleting them.",
+  "oncall": [
+    { "name": "Admin", "phone": "+919999999999", "active": true, "severities": ["critical"] },
+    { "name": "Backup on-call", "phone": "9888888888", "active": false, "severities": ["critical", "warning"] }
+  ]
+}
