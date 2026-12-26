@@ -56,7 +56,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const bcrypt = await import("bcryptjs")
-    const password_hash = await bcrypt.hash(newPassword, 10)
+    const password_hash = await bcrypt.hash(newPassword, 12)
     await vendorService.updateVendorUsers({
       id: current.id,
       password_hash,

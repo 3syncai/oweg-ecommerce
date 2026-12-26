@@ -61,8 +61,10 @@ export function checkRateLimit(options: {
 export function clientIpFromRequest(req: { headers: { get: (name: string) => string | null } }): string {
   const forwarded = req.headers.get("x-forwarded-for")
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim()
-    if (first) return first
+    // Use the last hop (appended by our proxy); the first entries are client-controlled.
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean)
+    const last = parts[parts.length - 1]
+    if (last) return last
   }
   return req.headers.get("x-real-ip")?.trim() || "unknown"
 }

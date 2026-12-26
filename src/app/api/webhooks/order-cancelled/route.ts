@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
         if (webhookAuthError) return webhookAuthError
 
         const body = await req.json()
-        console.log("Webhook payload:", JSON.stringify(body, null, 2))
+        // Payload contains customer PII (email, address); log only identifiers.
+        console.log("Webhook received:", { event: body.event || body.type, id: body.data?.id || body.order_id || body.id })
 
         const event = body.event || body.type
         const data = body.data || body.payload || body

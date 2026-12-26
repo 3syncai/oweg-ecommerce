@@ -46,8 +46,48 @@ function isMaintenanceBypass(pathname: string) {
   return false
 }
 
+// Server-to-server or third-party callers that legitimately POST cross-site.
+const CSRF_EXEMPT_PREFIXES = [
+  "/api/webhooks/",
+  "/api/cron/",
+  "/api/internal/",
+  "/api/checkout/razorpay/callback",
+]
+
+/**
+ * CSRF defence for cookie-authenticated API routes: a state-changing browser request
+ * must come from our own origin (or an explicitly allowed one). Requests without
+ * Origin/Sec-Fetch-Site headers (non-browser clients) carry no ambient cookies to abuse.
+ */
+function isCrossSiteMutation(req: NextRequest, pathname: string) {
+  if (!pathname.startsWith("/api/")) return false
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return false
+  if (CSRF_EXEMPT_PREFIXES.some((p) => pathname.startsWith(p))) return false
+
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host
+  const extra = (process.env.CSRF_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean)
+  const origin = req.headers.get("origin")
+  if (origin) {
+    if (extra.includes(origin)) return false
+    try {
+      return new URL(origin).host !== host
+    } catch {
+      return true
+    }
+  }
+  const site = req.headers.get("sec-fetch-site")
+  return site === "cross-site"
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname, origin, searchParams } = req.nextUrl
+
+  if (isCrossSiteMutation(req, pathname)) {
+    return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 })
+  }
 
   // App-level rate limits for auth / wallet / register (best-effort per instance).
   if (req.method === "POST") {

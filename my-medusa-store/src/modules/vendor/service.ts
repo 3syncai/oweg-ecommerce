@@ -390,7 +390,7 @@ class VendorModuleService extends MedusaService({
     if (existing && existing.length > 0) {
       throw new MedusaError(MedusaError.Types.DUPLICATE_ERROR, "Vendor user with email already exists")
     }
-    const password_hash = await bcrypt.hash(input.password, 10)
+    const password_hash = await bcrypt.hash(input.password, 12)
     return await this.createVendorUsers({
       email: input.email,
       password_hash,

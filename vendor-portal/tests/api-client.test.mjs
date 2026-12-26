@@ -16,13 +16,14 @@ Object.defineProperty(globalThis, 'window', { configurable: true, value: {} })
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => 'fixture-vendor-token' } })
 const api = load('../lib/api/client.ts')
 const calls = []
+let responseHeaders = {}
 let respond = async () => { throw new Error('Unexpected request: no network is allowed in this suite') }
 axios.defaults.adapter = async config => {
   calls.push(config)
-  return { status: 200, statusText: 'OK', headers: {}, config, data: await respond(config) }
+  return { status: 200, statusText: 'OK', headers: responseHeaders, config, data: await respond(config) }
 }
 const body = config => typeof config.data === 'string' ? JSON.parse(config.data) : config.data
-function fixture(value) { calls.length = 0; respond = async () => value }
+function fixture(value) { responseHeaders = {}; calls.length = 0; respond = async () => value }
 function fail(value) { calls.length = 0; respond = async () => { throw value } }
 function httpError(data, status = 400) {
   return new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, { data, status, statusText: 'Error', headers: {}, config: {} })
@@ -39,7 +40,7 @@ test('ordinary requests preserve URLs, auth/key headers, payload and response id
   fixture(value)
   assert.equal(await api.apiRequest('/vendor/profile', { method: 'PUT', data: { store_name: '' } }), value)
   assert.equal(calls[0].url, '/api/medusa/vendor/profile')
-  assert.equal(calls[0].headers.get('Authorization'), 'Bearer fixture-vendor-token')
+  assert.ok(!calls[0].headers.get('Authorization'), 'session is the HttpOnly cookie; the client must not send a JS-readable Bearer token')
   assert.equal(calls[0].headers.get('Content-Type'), 'application/json')
   assert.deepEqual(body(calls[0]), { store_name: '' })
 })
@@ -50,7 +51,7 @@ test('brand letter upload uses vendor proxy with multipart data and vendor auth'
   const file = new File(['%PDF-fixture'], 'Generic.pdf', { type: 'application/pdf' })
   assert.equal(await api.vendorBrandsApi.uploadAuthorization('Generic', file), value)
   assert.equal(calls[0].url, '/api/medusa/vendor/brands/upload-authorization')
-  assert.equal(calls[0].headers.get('Authorization'), 'Bearer fixture-vendor-token')
+  assert.ok(!calls[0].headers.get('Authorization'), 'session is the HttpOnly cookie; the client must not send a JS-readable Bearer token')
   assert(calls[0].data instanceof FormData)
   assert.equal(calls[0].data.get('brand_name'), 'Generic')
   assert.equal(calls[0].data.get('file').name, 'Generic.pdf')
@@ -84,7 +85,7 @@ test('bulk product photos use the proxy while preserving multipart field names',
   const file = new File(['image'], 'photo.png', { type: 'image/png' })
   await api.vendorProductsApi.uploadImage(file, 'bulk-upload')
   assert.equal(calls[0].url, '/api/medusa/vendor/products/upload-image')
-  assert.equal(calls[0].headers.get('Authorization'), 'Bearer fixture-vendor-token')
+  assert.ok(!calls[0].headers.get('Authorization'), 'session is the HttpOnly cookie; the client must not send a JS-readable Bearer token')
   assert.equal(calls[0].data.get('productName'), 'bulk-upload')
   assert.equal(calls[0].data.get('files').name, 'photo.png')
   const source = fs.readFileSync(new URL('../app/products/bulk-upload/page.tsx', import.meta.url), 'utf8')
@@ -165,7 +166,7 @@ test('uploads preserve multipart fields, auth and legacy/direct response support
   const upload = { files: [{ type: 'logo', url: 'https://example.com/logo.png', key: 'logo' }, { type: 'banner', url: 'https://example.com/banner.png', key: 'banner' }] }
   fixture(upload)
   assert.equal(await api.vendorProfileApi.uploadBanner(file, 'store'), upload.files[1])
-  assert.equal(calls[0].headers.get('Authorization'), 'Bearer fixture-vendor-token')
+  assert.ok(!calls[0].headers.get('Authorization'), 'session is the HttpOnly cookie; the client must not send a JS-readable Bearer token')
   assert.equal(calls[0].data.get('type'), 'banner'); assert.equal(calls[0].data.get('vendorHint'), 'store')
   assert.equal(calls[0].data.get('file').name, 'banner.png')
   const direct = { url: 'https://example.com/logo.png', key: 'logo' }
@@ -176,7 +177,7 @@ test('uploads preserve multipart fields, auth and legacy/direct response support
   assert.equal(calls[0].url, '/api/medusa/vendor/products/upload-image')
   assert.equal(calls[0].method, 'post')
   assert.equal(calls[0].data.get('file').name, 'banner.png')
-  assert.equal(calls[0].headers.get('Authorization'), 'Bearer fixture-vendor-token')
+  assert.ok(!calls[0].headers.get('Authorization'), 'session is the HttpOnly cookie; the client must not send a JS-readable Bearer token')
   assert.notEqual(calls[0].headers.get('Content-Type'), 'application/json')
   fixture(upload); assert.deepEqual(await api.vendorReportsApi.uploadImage(file, 'store'), { url: upload.files[0].url, key: 'logo' })
 })
@@ -188,7 +189,7 @@ test('missing upload URL retains existing error status and message', async () =>
   await assert.rejects(api.vendorReportsApi.uploadImage(file, 'store'), e => e instanceof api.ApiError && e.status === 500 && e.message === 'Upload succeeded but no file URL was returned')
 })
 test('invoice data remains a Blob with the same download request', async () => {
-  const pdf = new Blob(['fixture'], { type: 'application/pdf' }); fixture(pdf)
+  const pdf = new Blob(['fixture'], { type: 'application/pdf' }); fixture(pdf); responseHeaders = { 'content-type': 'application/pdf' }
   assert.equal(await api.vendorOrdersApi.generateInvoice('o1'), pdf)
   assert.equal(calls[0].responseType, 'blob'); assert.equal(calls[0].method, 'post')
 })

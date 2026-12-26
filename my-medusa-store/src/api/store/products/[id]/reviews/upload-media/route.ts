@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { boundedUpload } from "../../../../../../lib/bounded-upload"
+import { resolveUploadType, matchesMagicBytes, unsupportedFileError } from "../../../../../../lib/upload-file-type"
 import { setAllowlistedCors } from "../../../../../../lib/store-cors-allowlist"
 import * as path from "path"
 import * as fs from "fs"
@@ -150,8 +151,18 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         fileCount++
         pendingUploads++
         
-        const filename = (info.filename || "file").replace(/[^a-zA-Z0-9._-]/g, "_")
-        const extension = path.extname(filename) || '.png'
+        const detected = resolveUploadType(info.filename, info.mimeType, ["image", "video"])
+        if (!detected) {
+          file.resume()
+          pendingUploads--
+          if (!resolved) {
+            resolved = true
+            clearTimeout(timeout)
+            reject(unsupportedFileError())
+          }
+          return
+        }
+        const extension = detected.extension
         const uniqueId = randomUUID()
         const imageFilename = `${uniqueId}${extension}`
         
@@ -168,31 +179,9 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
           try {
             const fileBuffer = Buffer.concat(fileChunks)
             
-            // Determine content type
-            let contentType = info.mimeType || "image/png"
-            if (extension.match(/\.(jpg|jpeg)$/i)) {
-              contentType = "image/jpeg"
-            } else if (extension.match(/\.png$/i)) {
-              contentType = "image/png"
-            } else if (extension.match(/\.gif$/i)) {
-              contentType = "image/gif"
-            } else if (extension.match(/\.webp$/i)) {
-              contentType = "image/webp"
-            } else if (extension.match(/\.(mp4|mpeg4)$/i)) {
-              contentType = "video/mp4"
-            } else if (extension.match(/\.mov$/i)) {
-              contentType = "video/quicktime"
-            } else if (extension.match(/\.avi$/i)) {
-              contentType = "video/x-msvideo"
-            } else if (extension.match(/\.webm$/i)) {
-              contentType = "video/webm"
-            } else if (extension.match(/\.mkv$/i)) {
-              contentType = "video/x-matroska"
-            } else if (info.mimeType?.startsWith('video/')) {
-              contentType = info.mimeType
-            } else if (info.mimeType?.startsWith('image/')) {
-              contentType = info.mimeType
-            }
+            // Content type comes from the allowlist, never from the client
+            if (!matchesMagicBytes(fileBuffer, detected.contentType)) throw unsupportedFileError()
+            const contentType = detected.contentType
             
             // Upload to S3
             const command = new PutObjectCommand({
@@ -312,7 +301,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     return res.json({ files: results })
   } catch (error: any) {
     console.error("Error in review media upload:", error)
-    return res.status([413, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
+    return res.status([413, 415, 429].includes(error?.statusCode) ? error.statusCode : 500).json({
       message: "Failed to upload media",
       error: error.message || "Unknown error",
     })

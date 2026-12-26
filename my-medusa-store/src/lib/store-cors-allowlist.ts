@@ -1,12 +1,20 @@
 /**
  * Reflect Origin only when it is an allowlisted first-party storefront/affiliate origin.
  */
-const STORE_ORIGIN_PATTERNS: RegExp[] = [
-  /^https:\/\/([a-z0-9-]+\.)?oweg\.in$/i,
+const PREVIEW_ORIGIN_PATTERNS: RegExp[] = [
   /^https:\/\/oweg-ecommerce([a-z0-9-]*\.vercel\.app)$/i,
   /^https:\/\/oweg-affiliate([a-z0-9-]*\.vercel\.app)$/i,
   /^http:\/\/localhost:\d+$/i,
   /^http:\/\/127\.0\.0\.1:\d+$/i,
+]
+
+// Wildcard preview/localhost origins are attacker-registrable (e.g. oweg-ecommerce-x.vercel.app),
+// so credentialed CORS only accepts them outside production unless explicitly enabled.
+const STORE_ORIGIN_PATTERNS: RegExp[] = [
+  /^https:\/\/([a-z0-9-]+\.)?oweg\.in$/i,
+  ...(process.env.NODE_ENV !== "production" || process.env.ALLOW_PREVIEW_ORIGINS === "true"
+    ? PREVIEW_ORIGIN_PATTERNS
+    : []),
 ]
 
 function extraOrigins(): Set<string> {

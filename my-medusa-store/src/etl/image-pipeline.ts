@@ -175,7 +175,7 @@ export class ImagePipeline {
         Key: objectKey,
         Body: await fsPromises.readFile(tmpPath),
         ContentType:
-          response.headers["content-type"] ?? "application/octet-stream",
+          String(response.headers["content-type"] ?? "application/octet-stream"),
         CacheControl: "public,max-age=31536000,immutable",
       });
       await client.send(upload);

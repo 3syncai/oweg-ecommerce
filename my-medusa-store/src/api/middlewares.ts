@@ -10,6 +10,7 @@ import { isBlockedFromDraftConvert } from "../lib/vendor-order-visibility"
 import { enforceAdminAccess, enforceAdminTokenRefresh } from "../lib/admin-access/middleware"
 import { recordAdminActivity } from "../lib/admin-access/activity-middleware"
 import { scopeAdminLogin } from "../lib/admin-access/admin-auth"
+import { checkRateLimit, clientIpFromMedusaReq } from "../lib/simple-rate-limit"
 import { requireVendorBearerMiddleware } from "./vendor/_lib/require-vendor-bearer"
 
 /**
@@ -87,8 +88,17 @@ const VENDOR_ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
   /^https:\/\/oweg-vendor-portal-[a-z0-9-]+\.vercel\.app$/,
 ]
 
+// Anyone can register `oweg-*-x.vercel.app` projects, so wildcard preview origins and
+// localhost must not receive credentialed CORS in production (opt in explicitly if needed).
+const IS_PRODUCTION = process.env.NODE_ENV === "production"
+const ALLOW_PREVIEW_ORIGINS = !IS_PRODUCTION || process.env.ALLOW_PREVIEW_ORIGINS === "true"
+
 function buildVendorAllowList(): { literal: Set<string>; patterns: RegExp[] } {
-  const literal = new Set(VENDOR_ALLOWED_LITERAL_ORIGINS)
+  const literal = new Set(
+    [...VENDOR_ALLOWED_LITERAL_ORIGINS].filter(
+      (o) => ALLOW_PREVIEW_ORIGINS || !/^http:\/\/localhost:/.test(o)
+    )
+  )
   const envSources = [
     process.env.VENDOR_CORS,
     process.env.AUTH_CORS,
@@ -101,7 +111,7 @@ function buildVendorAllowList(): { literal: Set<string>; patterns: RegExp[] } {
       if (value) literal.add(value)
     }
   }
-  return { literal, patterns: VENDOR_ALLOWED_ORIGIN_PATTERNS }
+  return { literal, patterns: ALLOW_PREVIEW_ORIGINS ? VENDOR_ALLOWED_ORIGIN_PATTERNS : [] }
 }
 
 const VENDOR_CORS_DEBUG = process.env.VENDOR_CORS_DEBUG === "true"
@@ -225,8 +235,31 @@ async function logDraftOrderHardDelete(
   return next()
 }
 
+/** Per-IP throttle for credential / OTP / signup endpoints that have no limiter of their own. */
+function throttle(name: string, limit: number, windowMs = 60_000) {
+  return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
+    if (req.method !== "POST" && req.method !== "PUT") return next()
+    const result = checkRateLimit({ key: `be-${name}:${clientIpFromMedusaReq(req as any)}`, limit, windowMs })
+    if (!result.allowed) {
+      res.setHeader("Retry-After", String(result.retryAfterSec))
+      return res.status(429).json({ message: "Too many requests. Try again shortly." })
+    }
+    return next()
+  }
+}
+
 export default defineMiddlewares({
   routes: [
+    { matcher: "/auth/*", method: ["POST"], middlewares: [throttle("auth", 20)] },
+    { matcher: "/store/customers/login-otp/*", method: ["POST"], middlewares: [throttle("customer-otp", 10)] },
+    { matcher: "/store/customers/password-token", method: ["POST"], middlewares: [throttle("pwd-token", 5)] },
+    { matcher: "/store/customers/reset-password", method: ["POST"], middlewares: [throttle("pwd-reset", 10)] },
+    { matcher: "/store/customers/change-password", method: ["POST"], middlewares: [throttle("pwd-change", 10)] },
+    { matcher: "/vendors/validate", method: ["POST"], middlewares: [throttle("vendor-validate", 15)] },
+    { matcher: "/store/vendors/signup", method: ["POST"], middlewares: [throttle("vendor-signup", 5)] },
+    { matcher: "/store/affiliate/register", method: ["POST"], middlewares: [throttle("affiliate-register", 5)] },
+    { matcher: "/vendor/auth/change-password", method: ["POST"], middlewares: [throttle("vendor-pwd-change", 10)] },
+    { matcher: "/admin/access/change-password", method: ["POST"], middlewares: [throttle("admin-pwd-change", 10)] },
     {
       matcher: "/store/push-inbox",
       method: ["GET"],
