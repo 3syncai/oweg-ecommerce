@@ -22,6 +22,7 @@ import ConditionalWhatsAppWidget from "@/components/debug-controller/Conditional
 import ForceUpdateGate from "@/components/mobile/ForceUpdateGate";
 import NativeBootSplash from "@/components/mobile/NativeBootSplash";
 import PWAInstallPrompt from "./components/PWAInstallPrompt";
+import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 
 /** Self-hosted so CI/build does not depend on fonts.gstatic.com */
 const manrope = localFont({
@@ -57,13 +58,21 @@ const Header = dynamic(() => import("./header/Header"), {
   loading: () => <HeaderSkeleton />,
 });
 
+const siteMetadataBase = new URL(
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.oweg.in",
+);
+
 export const metadata: Metadata = {
+  metadataBase: siteMetadataBase,
   title: {
     default: "OWEG - Home Appliances & Electronics",
     template: "%s | OWEG",
   },
   description:
     "Shop home appliances, kitchen utensils, and electronics at OWEG.",
+  ...(process.env.SITE_NO_INDEX === "true"
+    ? { robots: { index: false, follow: false } }
+    : {}),
   applicationName: "OWEG",
   icons: {
     icon: [
@@ -99,6 +108,7 @@ export default function RootLayout({
         className={`${manrope.className} min-h-full antialiased scroll-smooth`}
         suppressHydrationWarning
       >
+        <GoogleAnalytics />
         <Providers>
           <DebugControllerProvider>
             <AuthProvider>

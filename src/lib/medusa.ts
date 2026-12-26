@@ -4,6 +4,10 @@ import { getPriceListPrices } from "./price-lists";
 import { mergeCatalogProductDetails } from "./catalog-product-group";
 import { isVariantPurchasable } from "./stock-availability";
 import { isStorefrontCategoryGroup, storefrontCategoryGroup } from "./home-subcategories";
+import {
+  categorySitemapPath,
+  PRESSURE_COOKER_LEGACY_PATHS,
+} from "./sitemap-paths";
 export { isVariantPurchasable } from "./stock-availability";
 
 export type MedusaCategory = {
@@ -1704,11 +1708,11 @@ export function collectCategorySitemapPaths(
       if (!node.handle) continue;
 
       const chain = [...prefix, node.handle];
-      paths.add(`/c/${chain.join("/")}`);
+      paths.add(categorySitemapPath(chain));
 
       for (const child of node.category_children ?? []) {
         if (!child.handle) continue;
-        paths.add(`/c/${node.handle}/${child.handle}`);
+        paths.add(categorySitemapPath([node.handle, child.handle]));
       }
 
       if (node.category_children?.length) {
@@ -1718,6 +1722,9 @@ export function collectCategorySitemapPaths(
   };
 
   walk(categories);
+  for (const legacyPath of PRESSURE_COOKER_LEGACY_PATHS) {
+    paths.delete(legacyPath);
+  }
   return [...paths];
 }
 

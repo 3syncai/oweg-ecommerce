@@ -2,9 +2,14 @@ import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/site-url";
 
 export default function robots(): MetadataRoute.Robots {
+  // Set SITE_NO_INDEX=true for preview/staging deployments. This is separate
+  // from NODE_ENV because Vercel preview builds also run in production mode.
+  const noIndex = process.env.SITE_NO_INDEX === "true";
+
   return {
     rules: {
       userAgent: "*",
+      // Keep staging crawlable so crawlers can read the noindex meta tag.
       allow: "/",
       disallow: [
         "/api/",
@@ -23,6 +28,6 @@ export default function robots(): MetadataRoute.Robots {
         "/example",
       ],
     },
-    sitemap: absoluteUrl("/sitemap.xml"),
+    ...(noIndex ? {} : { sitemap: absoluteUrl("/sitemap.xml") }),
   };
 }

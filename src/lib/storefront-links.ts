@@ -9,6 +9,7 @@ export const storefrontPolicyLinks = [
 
 export const storefrontQuickLinks = [
   { label: 'About Us', href: '/about' },
+  { label: 'Blog', href: '/blog' },
   { label: 'FAQ', href: '/faq' },
   { label: 'Contact', href: '/contact' },
   { label: 'Seller Registration', href: '/seller-registration' },

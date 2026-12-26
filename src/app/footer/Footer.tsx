@@ -32,7 +32,13 @@ const Footer = () => {
         </details>
         <details className={styles.group}>
           <summary>About OWEG &amp; more <ChevronDown aria-hidden="true" /></summary>
-          <ul className={styles.links}>{[...quickLinks.filter(item => item.href === "/about"), ...accountLinks, ...quickLinks.filter(item => item.href === "/seller-registration")].map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}</ul>
+          <ul className={styles.links}>
+            {[
+              ...quickLinks.filter(item => item.href === "/about" || item.href === "/blog"),
+              ...accountLinks,
+              ...quickLinks.filter(item => item.href === "/seller-registration"),
+            ].map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}
+          </ul>
         </details>
         <nav className={styles.legal} aria-label="Legal information"><Link href="/privacy-policy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/contact">Contact</Link></nav>
         <p className={styles.copyright}>© 2026 OWEG. All Rights Reserved.</p>

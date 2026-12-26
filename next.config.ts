@@ -2,6 +2,10 @@ import { spawnSync } from "node:child_process";
 import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 import { getSecurityHeaders, getAllowedImageHosts } from "./src/lib/security-headers";
+import { legacySeoRedirectRows } from "./src/lib/legacy-seo-redirects";
+import {
+  pressureCookerRedirectRows,
+} from "./src/lib/sitemap-paths";
 
 const revision =
   spawnSync("git", ["rev-parse", "HEAD"], {
@@ -128,6 +132,8 @@ const nextConfig: NextConfig = {
         destination: "/account",
         permanent: true,
       },
+      ...legacySeoRedirectRows,
+      ...pressureCookerRedirectRows,
     ];
   },
   async headers() {

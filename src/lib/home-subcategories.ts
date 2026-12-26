@@ -1,4 +1,5 @@
 import type { MedusaCategory } from './medusa';
+import { PRESSURE_COOKER_CANONICAL_PATH } from './sitemap-paths';
 
 export const COOKWARE_GROUP_ID = 'oweg-non-stick-cookware';
 export const COOKWARE_GROUP_HANDLE = 'non-stick-cookware';
@@ -50,7 +51,7 @@ export const HOME_SUBCATEGORIES: readonly HomeSubcategory[] = [
   { title: 'Coolers', image: 'cooler.jpeg', href: '/c/home-appliances/home-appliances-air-coolers' },
   { title: 'Non-Stick Cookware', image: 'nonstickcookware.jpeg', href: '/c/non-stick-cookware' },
   { title: 'Irons', image: 'iron.jpeg', href: '/c/home-appliances/home-appliances-iron' },
-  { title: 'Pressure Cookers', image: 'cooker.jpeg', href: '/c/kitchen-appliances/kitchen-appliances-pressure-cookers' },
+  { title: 'Pressure Cookers', image: 'cooker.jpeg', href: PRESSURE_COOKER_CANONICAL_PATH },
   { title: 'Mixer Grinders & Juicers', image: 'mixergrinderandjuicer.jpeg', href: '/c/kitchen-appliances/kitchen-appliances-mixer-grinders-juicer' },
   { title: 'Mouse & Keyboard', image: 'mouse-keyboard.webp', href: '/c/mouse-keyboard', artworkScale: 0.9 },
   { title: 'Induction & Cooktops', image: 'induction-cooktops.webp', href: '/c/kitchen-appliances/kitchen-appliances-inductions-cooktops', artworkScale: 0.9 },

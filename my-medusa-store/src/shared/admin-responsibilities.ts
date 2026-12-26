@@ -19,6 +19,7 @@ export const ADMIN_RESPONSIBILITIES = [
   { id: "marketing.sales", group: "marketing", label: "Flash sales", pages: ["/flash-sale"], apis: ["flash-sale"] },
   { id: "marketing.notifications", group: "marketing", label: "Browser notifications", pages: ["/push-notifications"], apis: ["push-notifications"] },
   { id: "marketing.homepage", group: "marketing", label: "Homepage content", pages: ["/oweg-homepage"], apis: ["featured-brands", "mega-menu-banners"] },
+  { id: "marketing.blogs", group: "marketing", label: "Blogs", pages: ["/blogs"], apis: ["blogs"] },
   { id: "marketing.promotions", group: "marketing", label: "Promotions", pages: ["/promotions"], apis: ["promotions"] },
   { id: "marketing.campaigns", group: "marketing", label: "Campaigns", pages: ["/campaigns"], apis: ["campaigns"] },
   { id: "accounting.payouts", group: "accounting", label: "Vendor payouts", pages: ["/vendor-payouts"], apis: ["vendor-payouts"] },

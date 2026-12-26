@@ -12,6 +12,11 @@ test("production permits the current marketing bucket without storefront S3 env"
     Object.assign(process.env, { NODE_ENV: "production" });
     assert.ok(getAllowedImageHosts().includes(marketingHost));
     const directives = buildContentSecurityPolicy().split("; ");
+    const script = directives.find((value) => value.startsWith("script-src "));
+    const connect = directives.find((value) => value.startsWith("connect-src "));
+    assert.ok(script?.split(" ").includes("https://www.googletagmanager.com"));
+    assert.ok(connect?.split(" ").includes("https://www.google-analytics.com"));
+    assert.ok(connect?.split(" ").includes("https://region1.google-analytics.com"));
     for (const name of ["img-src", "connect-src"]) {
       const directive = directives.find((value) => value.startsWith(`${name} `));
       assert.ok(directive?.split(" ").includes(`https://${marketingHost}`));

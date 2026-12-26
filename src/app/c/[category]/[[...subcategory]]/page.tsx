@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CategoryPageClient } from "./CategoryPageClient";
 import { findCategoryByTitleOrHandle } from "@/lib/medusa";
 import { buildCategoryProductsPage } from "@/lib/category-listing";
+import { categorySitemapPath } from "@/lib/sitemap-paths";
 
 type PageProps = {
   params: Promise<{
@@ -34,6 +35,10 @@ export async function generateMetadata({
   const { category, subcategory } = await params;
   const decodedCategory = safeDecode(category) || "";
   const decodedSubcat = safeDecode(subcategory?.[0]);
+  const canonicalPath = categorySitemapPath([
+    decodedCategory,
+    ...(subcategory || []).map((part) => safeDecode(part) || part),
+  ]);
   const categoryTitle = decodedCategory.replace(/-/g, " ");
   const subcatTitle = decodedSubcat?.replace(/-/g, " ");
 
@@ -44,6 +49,7 @@ export async function generateMetadata({
   return {
     title: `${title} | OWEG`,
     description: `Shop ${title} at OWEG. Best prices and quality products.`,
+    alternates: { canonical: canonicalPath },
   };
 }
 
