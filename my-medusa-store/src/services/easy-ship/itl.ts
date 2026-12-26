@@ -778,7 +778,9 @@ export class ItlProvider implements EasyShipProvider {
       row?.shipment_status ||
       "unknown"
 
-    const activities = Array.isArray(row?.scan)
+    const activities = Array.isArray(row?.scan_details)
+      ? row.scan_details
+      : Array.isArray(row?.scan)
       ? row.scan
       : Array.isArray(row?.scans)
         ? row.scans
@@ -791,7 +793,7 @@ export class ItlProvider implements EasyShipProvider {
       status: current,
       ndr_reason: row?.ndr_reason || row?.reason || null,
       tracking_data: {
-        courier_name: row?.logistic_name || row?.courier_name || null,
+        courier_name: row?.logistic_name || row?.courier_name || row?.logistic || null,
         shipment_track: [
           {
             awb_code: awb,
@@ -826,6 +828,6 @@ export class ItlProvider implements EasyShipProvider {
   }
 
   trackingUrlForAwb(awb: string) {
-    return `https://www.ithinklogistics.com/track-order?awb=${encodeURIComponent(awb)}`
+    return `https://ithinklogistics.co.in/postship/tracking/${encodeURIComponent(awb)}`
   }
 }

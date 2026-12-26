@@ -106,6 +106,8 @@ export type VendorOrderWorkflow = {
   /** Last tracked courier status snapshot from provider */
   easy_tracking_status?: string | null
   easy_tracking_checked_at?: string | null
+  tracking_events_awb?: string | null
+  tracking_events?: Array<{ date: string | null; status: string | null; location: string | null; activity: string | null }> | null
   /** When admin booked Easy Ship courier */
   admin_booked_at?: string | null
   /** Optional vendor-entered tracking / label links (Easy or Self) */
@@ -1303,12 +1305,22 @@ export function extractTrackingEvents(payload: any) {
 
   if (!Array.isArray(activities)) return []
 
-  return activities.slice(0, 12).map((activity: any) => ({
-    date: activity?.date || activity?.datetime || activity?.created_at || null,
-    status: activity?.status || activity?.activity || activity?.current_status || null,
-    location: activity?.location || activity?.city || null,
-    activity: activity?.activity || activity?.status || null,
-  }))
+  const clean = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null
+
+  return activities.map((activity: any) => ({
+    date: clean(activity?.date || activity?.datetime || activity?.created_at || activity?.status_date_time, 80),
+    status: clean(activity?.status || activity?.activity || activity?.current_status, 180),
+    location: (() => {
+      const location = clean(activity?.location || activity?.city || activity?.status_location || activity?.scan_location, 180)
+      return location && !/^(na|n\/a|null|unknown)$/i.test(location) ? location : null
+    })(),
+    activity: clean(activity?.activity || activity?.status_remark || activity?.remark || activity?.status, 500),
+  })).filter((event) => event.status || event.location || event.activity)
+    .map((event, index) => ({ event, index, time: event.date ? Date.parse(event.date.replace(" ", "T")) : NaN }))
+    .sort((a, b) => Number.isNaN(a.time) ? (Number.isNaN(b.time) ? a.index - b.index : 1)
+      : Number.isNaN(b.time) ? -1 : b.time - a.time || a.index - b.index)
+    .slice(0, 100).map(({ event }) => event)
 }
 
 export function summarizeTrackingPayload(input: {

@@ -1,92 +1,39 @@
 "use client";
 
-import OrdersUiIcon from "@/components/ui/icons/orders-ui/OrdersUiIcon";
-import type { OrdersUiIconName } from "@/components/ui/icons/orders-ui/OrdersUiIcon";
-import type { TrackerStep, TrackerStepKey } from "@/lib/order-types";
+import type { ReactNode } from "react";
+import type { TrackerStep } from "@/lib/order-types";
 import { formatOrderDateTime } from "@/lib/order-utils";
 import { cn } from "@/lib/utils";
 
-const STEP_ICONS: Record<TrackerStepKey, OrdersUiIconName> = {
-  placed: "order-placed",
-  paid: "payment-confirmed",
-  processing: "package-processing",
-  shipped: "shipped-truck",
-  delivered: "delivered-check",
-  cancelled: "cancelled-status",
-  return: "return-replace",
-};
-
 type OrderVerticalTimelineProps = {
   steps: TrackerStep[];
+  shippingDetails?: ReactNode;
 };
 
-export default function OrderVerticalTimeline({ steps }: OrderVerticalTimelineProps) {
+export default function OrderVerticalTimeline({ steps, shippingDetails }: OrderVerticalTimelineProps) {
+  const shippedIndex = steps.findIndex((step) => step.key === "shipped");
   return (
-    <div className="space-y-0">
+    <ol aria-label="Order progress" className="m-0 list-none p-0">
       {steps.map((step, index) => {
         const isLast = index === steps.length - 1;
-        const isCurrent = step.current;
-        const isComplete = step.active && !isCurrent;
-
+        const isCancelled = step.tone === "cancelled";
         return (
-          <div key={`${step.key}-${index}`} className="flex gap-4">
-            <div className="flex flex-col items-center">
-              <span
-                className={cn(
-                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2",
-                  step.tone === "cancelled"
-                    ? "border-[#D92D20] bg-red-50"
-                    : isCurrent
-                      ? "border-[#326b29] bg-green-50 ring-4 ring-green-50"
-                      : isComplete
-                        ? "border-[#326b29] bg-[#326b29]"
-                        : "border-slate-200 bg-slate-50"
-                )}
-              >
-                <OrdersUiIcon
-                  name={STEP_ICONS[step.key]}
-                  size={20}
-                  className={cn(
-                    "h-5 w-5",
-                    isComplete && step.tone !== "cancelled" && "brightness-0 invert"
-                  )}
-                />
-              </span>
-              {!isLast ? (
-                <div
-                  className={cn(
-                    "my-1 w-0.5 flex-1 min-h-[32px]",
-                    isComplete || isCurrent ? "bg-[#326b29]" : "bg-slate-200"
-                  )}
-                />
-              ) : null}
+          <li key={`${step.key}-${index}`} className="relative grid grid-cols-[16px_minmax(0,1fr)] gap-3 sm:grid-cols-[20px_minmax(0,1fr)] sm:gap-4" aria-current={step.current ? "step" : undefined}>
+            <div className="relative flex justify-center" aria-hidden="true">
+              {!isLast ? <span className={cn("absolute bottom-0 top-3 w-0.5", step.active && !isCancelled ? "bg-[#318443]" : "bg-slate-200")} /> : null}
+              <span className={cn("relative z-10 mt-1.5 h-3 w-3 rounded-full border-2 bg-white", isCancelled ? "border-rose-500 bg-rose-500" : step.active ? "border-[#318443] bg-[#318443]" : "border-slate-300", step.current && !isCancelled && "ring-4 ring-green-50")} />
             </div>
-
-            <div className={cn("min-w-0 pb-6", isLast && "pb-0")}>
-              <p
-                className={cn(
-                  "text-sm font-semibold leading-relaxed",
-                  step.tone === "cancelled"
-                    ? "text-[#D92D20]"
-                    : isCurrent
-                      ? "text-[#326b29]"
-                      : step.active
-                        ? "text-slate-900"
-                        : "text-slate-400"
-                )}
-              >
-                {step.label}
-              </p>
-              {step.timestamp ? (
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{formatOrderDateTime(step.timestamp)}</p>
-              ) : null}
-              {step.description ? (
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{step.description}</p>
-              ) : null}
+            <div className={cn("min-w-0 pb-6 sm:pb-7", isLast && "pb-0")}>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <p className={cn("text-sm font-semibold leading-6 sm:text-[15px]", isCancelled ? "text-rose-700" : step.active ? "text-slate-900" : "text-slate-400")}>{step.label}</p>
+                {step.timestamp ? <time className="text-xs text-slate-500" dateTime={step.timestamp}>{formatOrderDateTime(step.timestamp)}</time> : null}
+              </div>
+              {step.description ? <p className={cn("mt-0.5 text-xs leading-5 sm:text-[13px]", step.active ? "text-slate-600" : "text-slate-400")}>{step.description}</p> : null}
+              {index === shippedIndex ? shippingDetails : null}
             </div>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }

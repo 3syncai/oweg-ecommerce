@@ -156,6 +156,8 @@ export async function bookEasyShipmentForVendor(
     easy_courier_partner: courierName.slice(0, 120) || null,
     easy_courier_rate: courierRate,
     tracking_number: awb ? String(awb) : null,
+    tracking_events_awb: null,
+    tracking_events: [],
     tracking_url: trackingUrl,
     label_url: labelUrl,
     easy_pickup_location: vendorPickup.pickup_location,
