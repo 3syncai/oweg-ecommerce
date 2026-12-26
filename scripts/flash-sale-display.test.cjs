@@ -56,6 +56,7 @@ const showcase = load('src/components/flash-sale/FlashSaleSection.tsx', {
   'next/image':({src,alt})=>React.createElement('img',{src,alt}),
   '@/contexts/AuthProvider':{useAuth:()=>({customer:null})},
   '@/components/ui/WishlistHeartButton':{WishlistHeartButton:()=>null},
+  '@/components/modules/RailEdgeArrows':{RailEdgeArrows:()=>null},
   '@/components/modules/ProductCardQuickActions':{ProductCardQuickActions:({variantId})=>React.createElement('button',{'data-variant':variantId},'Add to Cart')},
   './FlashSaleSection.module.css':new Proxy({}, {get:(_,key)=>String(key)}),
 })
