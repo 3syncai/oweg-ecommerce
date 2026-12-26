@@ -4,6 +4,7 @@ import BrandLoader from "@/components/ui/BrandLoader";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ProductLink } from "@/components/modules/ProductLink";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, Heart, HeartOff, ImageOff, Loader2, ShoppingCart } from "lucide-react";
@@ -256,7 +257,7 @@ export default function WishlistContent({ embedded = false }: WishlistContentPro
                   key={product.id}
                   className={styles.card}
                 >
-                  <Link
+                  <ProductLink
                     href={href}
                     prefetch={false}
                     className={styles.media}
@@ -267,20 +268,20 @@ export default function WishlistContent({ embedded = false }: WishlistContentPro
                       title={product.title || "Product"}
                       priority={index === 0}
                     />
-                  </Link>
+                  </ProductLink>
                   <div className={styles.details}>
                     {discount > 0 && (
                         <span className={styles.discount}>
                           {discount}% off
                         </span>
                     )}
-                    <Link
+                    <ProductLink
                       href={href}
                       prefetch={false}
                       className={styles.title}
                     >
                       {product.title || "Product"}
-                    </Link>
+                    </ProductLink>
                     <div className={styles.prices}>
                       {typeof product.price === "number" ? (
                         <span className={styles.price}>
@@ -296,7 +297,7 @@ export default function WishlistContent({ embedded = false }: WishlistContentPro
                   </div>
                   <div className={styles.actions}>
                     {(product.variant_count ?? 1) > 1 ? (
-                      <Link href={href} prefetch={false} className={surface.primary}>Choose options</Link>
+                      <ProductLink href={href} prefetch={false} className={surface.primary}>Choose options</ProductLink>
                     ) : (
                     <button
                       type="button"

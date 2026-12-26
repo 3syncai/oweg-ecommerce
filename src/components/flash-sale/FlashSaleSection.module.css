@@ -171,8 +171,3 @@
   .promotion { grid-template-columns: minmax(0, 1fr); }
   .countdown { grid-column: 1; grid-row: auto; max-width: 260px; }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  :is(.imageLink, .title) { transition: opacity 140ms ease-out; }
-  :is(.imageLink, .title):active { opacity: .76; }
-}
