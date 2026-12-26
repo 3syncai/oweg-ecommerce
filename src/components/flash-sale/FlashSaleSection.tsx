@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { ProductLink } from '@/components/modules/ProductLink'
 import { ChevronLeft, ChevronRight, Zap, ArrowRight } from 'lucide-react'
 import { ImageOff } from 'lucide-react'
 import axios from 'axios'
 import { useAuth } from '@/contexts/AuthProvider'
 import { WishlistHeartButton } from "@/components/ui/WishlistHeartButton";
 import { ProductCardQuickActions } from '@/components/modules/ProductCardQuickActions'
+import { RailEdgeArrows } from '@/components/modules/RailEdgeArrows'
 import styles from './FlashSaleSection.module.css'
 import { flashSaleCountdown, flashSaleTimerUnits, flashSaleTitle } from '@/lib/flash-sale-display'
 
@@ -134,12 +136,32 @@ const FlashSaleSection: React.FC<{ showImageFallback?: boolean; inStockOnly?: bo
 
   const saleExpired = expiredAt !== null && flashSaleData?.flash_sale?.expires_at === expiredAt
   if (!flashSaleData?.active || !flashSaleData.flash_sale || saleExpired || !flashSaleData.products?.length) {
-    return view === 'all' ? <div className="oweg-container space-y-4 py-10">
-      <h1 className="oweg-title">Flash sale deals</h1>
-      <p role={failed ? 'alert' : 'status'}>{failed ? 'Deals couldn’t load. Please try again.' : 'There are no active in-stock deals right now. Check back soon.'}</p>
-      {failed && <button type="button" className={styles.browse} onClick={() => void fetchFlashSale()}>Try again</button>}
-      <Link href="/" className="underline">Back to shopping</Link>
-    </div> : null
+    if (view !== 'all') return null
+
+    return (
+      <div className="oweg-container">
+        <section className={styles.emptyState} aria-labelledby="flash-sale-title">
+          <div className={styles.emptyArt}>
+            <Image src="/images/flash-sale-empty.webp" alt="" width={480} height={480} unoptimized />
+          </div>
+          <div className={styles.emptyContent}>
+            <h1 id="flash-sale-title"><Zap size={18} aria-hidden /> Flash Sale</h1>
+            <div role={failed ? 'alert' : 'status'}>
+              <h2>{failed ? 'We couldn’t load the deals' : 'No deals right now'}</h2>
+              <p>{failed ? 'Please try again in a moment.' : 'Check back soon for the next flash sale, or explore OWEG Specials.'}</p>
+            </div>
+            <div className={styles.emptyActions}>
+              {failed ? (
+                <button type="button" onClick={() => void fetchFlashSale()}>Try again</button>
+              ) : (
+                <Link href="/specials">Explore Specials <ArrowRight size={18} aria-hidden /></Link>
+              )}
+              <Link href="/">Back to shopping</Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    )
   }
 
   return <FlashSaleShowcase data={flashSaleData} timeRemaining={timeRemaining} showImageFallback={showImageFallback} view={view} />
@@ -166,6 +188,9 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
     const amount = Math.max(200, Math.round(node.clientWidth * 0.8))
     node.scrollBy({ left: direction * amount, behavior: 'smooth' })
   }
+  const cards = data.products.map(product => (
+    <FlashSaleProductCard key={product.variant_id ?? product.id} product={product} showImageFallback={showImageFallback} />
+  ))
 
   return (
     <section className={`oweg-section-tight ${view === 'all' ? styles.allDeals : ''}`} aria-label={title}>
@@ -185,11 +210,16 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
               <button type="button" onClick={() => scrollByPage(1)} aria-label="Scroll flash sale right"><ChevronRight size={18} /></button>
             </div>}
           </div>
-          <div ref={scrollRef} className={view === 'all' ? styles.grid : styles.track} role="region" aria-label={view === 'all' ? 'All flash sale products' : 'Flash Sale product carousel'} tabIndex={view === 'all' ? undefined : 0}>
-            {data.products.map(product => (
-              <FlashSaleProductCard key={product.variant_id ?? product.id} product={product} showImageFallback={showImageFallback} />
-            ))}
-          </div>
+          {view === 'all' ? (
+            <div className={styles.grid} role="region" aria-label="All flash sale products">{cards}</div>
+          ) : (
+            <div className={styles.carouselRail}>
+              <div ref={scrollRef} className={styles.track} role="region" aria-label="Flash Sale product carousel" tabIndex={0}>
+                {cards}
+              </div>
+              <RailEdgeArrows trackRef={scrollRef} label="flash sale" mobileOnly />
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -242,16 +272,16 @@ function FlashSaleProductCard({ product, showImageFallback }: { product: FlashSa
   return (
     <article className={styles.card}>
       <div className={styles.media}>
-        <Link href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
+        <ProductLink href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
           {showImageFallback && failedImage === imageUrl ? (
             <div className={styles.fallback} role="img" aria-label={`${product.title}: image unavailable`}><ImageOff size={26} /><span>Image unavailable</span></div>
           ) : <Image src={imageUrl} alt={product.title} fill className={styles.image} sizes="(max-width: 639px) 160px, 190px" onError={showImageFallback ? () => setFailedImage(imageUrl) : undefined} />}
-        </Link>
+        </ProductLink>
         <span className={styles.deal}>Deal</span>
         <WishlistHeartButton productId={product.id} name={product.title} size={18} saved={isWishlisted} className={styles.wishlist} />
       </div>
       <div className={styles.body}>
-        <Link href={productHref} prefetch={false} className={styles.title}>{product.title}</Link>
+        <ProductLink href={productHref} prefetch={false} className={styles.title}>{product.title}</ProductLink>
         {product.seller && <small className="break-words">{product.seller}</small>}
         <div className={styles.pricing}>
           <span className={styles.price}>{inr.format(price)}</span>

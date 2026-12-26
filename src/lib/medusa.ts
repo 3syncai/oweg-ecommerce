@@ -430,6 +430,7 @@ export type MegaMenuBanner = {
   alt_text?: string;
   open_in_new_tab?: boolean;
   priority?: number;
+  updated_at?: string;
 };
 
 export async function fetchMegaMenuBanners(
@@ -787,23 +788,33 @@ export async function fetchProductsByCategoryId(
   throw lastError ?? new Error("Failed products");
 }
 
-/** Read a bounded category in full so vendor duplicates cannot reappear on another page. */
+/** Read a bounded listing in full so vendor duplicates cannot reappear on another page. */
 export async function fetchCatalogCategoryProducts(
   categoryId: string,
   options: { includeSubcategories?: boolean; offset: number; fallbackLimit: number },
 ): Promise<MedusaProductListResult & { complete: boolean }> {
-  const first = await fetchProductsByCategoryId(categoryId, 60, { includeSubcategories: options.includeSubcategories, offset: 0 });
+  return fetchBoundedCatalog(
+    (limit, offset) => fetchProductsByCategoryId(categoryId, limit, { includeSubcategories: options.includeSubcategories, offset }),
+    options,
+  );
+}
+
+export async function fetchBoundedCatalog(
+  readPage: (limit: number, offset: number) => Promise<MedusaProductListResult>,
+  options: { offset: number; fallbackLimit: number },
+): Promise<MedusaProductListResult & { complete: boolean }> {
+  const first = await readPage(60, 0);
   if (first.count > 600) {
     const page = options.offset === 0 && options.fallbackLimit <= 60
       ? { products: first.products.slice(0, options.fallbackLimit), count: first.count }
-      : await fetchProductsByCategoryId(categoryId, options.fallbackLimit, { includeSubcategories: options.includeSubcategories, offset: options.offset });
+      : await readPage(options.fallbackLimit, options.offset);
     return { ...page, complete: false };
   }
   const offsets = Array.from({ length: Math.max(0, Math.ceil(first.count / 60) - 1) }, (_, index) => (index + 1) * 60);
   const rest: MedusaProductListResult[] = [];
   // Bound cold-cache fan-out while retaining full-category canonical deduplication.
   for (let index = 0; index < offsets.length; index += 3) {
-    rest.push(...await Promise.all(offsets.slice(index, index + 3).map(offset => fetchProductsByCategoryId(categoryId, 60, { includeSubcategories: options.includeSubcategories, offset }))));
+    rest.push(...await Promise.all(offsets.slice(index, index + 3).map(offset => readPage(60, offset))));
   }
   return { products: dedupeMedusaProducts([first, ...rest].flatMap(page => page.products)), count: first.count, complete: true };
 }

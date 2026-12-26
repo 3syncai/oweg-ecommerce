@@ -1,0 +1,165 @@
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceProbeFailing
+        expr: probe_success == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} is failing its health probe"
+          description: "{{ $labels.instance }} has not returned a healthy response for 2 minutes."
+
+      - alert: SlowResponse
+        expr: probe_duration_seconds{job="blackbox"} > 3 and probe_success == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} is slow"
+          description: "{{ $labels.instance }} probe takes {{ $value | humanizeDuration }}."
+
+      - alert: TLSCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) < 14 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in under 14 days"
+
+  - name: medusa-api
+    rules:
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(oweg_http_requests_total{status_class="5xx"}[5m]))
+            / clamp_min(sum(rate(oweg_http_requests_total[5m])), 0.001) > 0.02
+          and sum(rate(oweg_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 2% of API responses are 5xx"
+          description: "5xx ratio is {{ $value | humanizePercentage }}."
+
+      - alert: ApiRouteFailing
+        expr: |
+          sum by (route) (rate(oweg_http_requests_total{status_class="5xx"}[10m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Route {{ $labels.route }} keeps returning 5xx"
+
+      - alert: ApiHighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(oweg_http_request_duration_seconds_bucket[5m]))) > 2
+          and sum(rate(oweg_http_requests_total[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "API p95 latency above 2s"
+          description: "p95 is {{ $value | humanizeDuration }}."
+
+      - alert: ApiEventLoopLag
+        expr: nodejs_eventloop_lag_p99_seconds{job="medusa-api"} > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Medusa event loop p99 lag above 500ms"
+
+      - alert: ApiHighMemory
+        expr: process_resident_memory_bytes{job="medusa-api"} > 2.5e9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "medusa-api RSS above 2.5 GB"
+
+      - alert: OutboundProviderFailing
+        expr: |
+          sum by (host) (rate(oweg_outbound_requests_total{status_class=~"5xx|error"}[10m]))
+            / clamp_min(sum by (host) (rate(oweg_outbound_requests_total[10m])), 0.001) > 0.25
+          and sum by (host) (rate(oweg_outbound_requests_total[10m])) > 0.02
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Calls to {{ $labels.host }} are failing (>25%)"
+          description: "Check the provider (payment, shipping, WhatsApp, S3, SMTP, push)."
+
+  - name: pm2
+    rules:
+      - alert: Pm2ProcessDown
+        expr: pm2_process_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "PM2 process {{ $labels.app }} is not online"
+
+      - alert: Pm2ProcessRestarting
+        expr: increase(pm2_process_restarts_total[30m]) >= 3
+        labels: { severity: warning }
+        annotations:
+          summary: "PM2 process {{ $labels.app }} restarted {{ $value | printf \"%.0f\" }} times in 30 minutes"
+
+      - alert: Pm2ProcessHighMemory
+        expr: pm2_process_memory_bytes > 1.5e9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "PM2 process {{ $labels.app }} uses more than 1.5 GB"
+
+      - alert: Pm2ExporterStale
+        expr: time() - pm2_exporter_last_success_timestamp_seconds > 300
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "PM2 metrics are stale (cron job scripts/pm2-textfile-exporter.cjs not running?)"
+
+  - name: host
+    rules:
+      - alert: HighCPU
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "CPU above 85% for 10 minutes"
+
+      - alert: LowMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Less than 10% memory available"
+
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} < 0.15
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "Root disk has less than 15% free"
+
+      - alert: HighLoad
+        expr: node_load5 / count(node_cpu_seconds_total{mode="idle"}) > 1.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "5-minute load is 1.5x the CPU count"
+
+  - name: redis
+    rules:
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Redis is down (event bus and workflow engine depend on it)"
+
+      - alert: RedisMemoryHigh
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9 and redis_memory_max_bytes > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Redis memory above 90% of maxmemory"
+
+  - name: monitoring-self
+    rules:
+      - alert: ScrapeTargetDown
+        expr: up == 0
+        for: 3m
+        labels: { severity: warning }
+        annotations:
+          summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"

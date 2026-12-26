@@ -7,6 +7,7 @@ import {
   applySpecialPricesToProduct,
   fetchProductsByCollectionId,
   fetchProductsByTag,
+  fetchBoundedCatalog,
   fetchProductsByType,
   toUiProduct,
   isMedusaProductInStock,
@@ -154,14 +155,29 @@ export async function GET(req: NextRequest) {
         }
       }
     } else if (tag) {
-      listResult = await fetchProductsByTag(tag, fetchLimit, normalizedOffset)
+      if (tag === "Specials" && !debugRaw) {
+        const catalog = await fetchBoundedCatalog(
+          (limit, offset) => fetchProductsByTag(tag, limit, offset),
+          { offset: normalizedOffset, fallbackLimit: fetchLimit },
+        )
+        listResult = catalog
+        catalogListComplete = catalog.complete
+      } else {
+        listResult = await fetchProductsByTag(tag, fetchLimit, normalizedOffset)
+      }
       if (!listResult.products.length) {
         const cat = await findCategoryByTitleOrHandle(tag)
         if (cat?.id) {
           try {
-            listResult = await fetchProductsByCategoryId(cat.id, fetchLimit, {
-              offset: normalizedOffset,
-            })
+            if (catalogListComplete) {
+              const catalog = await fetchCatalogCategoryProducts(cat.id, {
+                offset: normalizedOffset, fallbackLimit: fetchLimit,
+              })
+              listResult = catalog
+              catalogListComplete = catalog.complete
+            } else {
+              listResult = await fetchProductsByCategoryId(cat.id, fetchLimit, { offset: normalizedOffset })
+            }
           } catch (err) {
             console.warn("fallback fetchProductsByCategoryId failed (tag)", err)
           }

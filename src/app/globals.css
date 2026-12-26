@@ -625,3 +625,48 @@ body > div[style*="z-index: 9999"] {
 @keyframes oweg-confirmed-check {
   from { opacity: .55; transform: scale(.85); }
 }
+
+/* Highlight the whole card whether the customer taps the image or the title. */
+article:has([data-product-link]:active, [data-product-opening]),
+[data-product-link]:not(article *):is(:active, :has(> [data-product-opening])):not(:has(button:active)) {
+  outline: 2px solid #62a43d;
+  outline-offset: -1px;
+}
+
+[data-product-link]:not(article *) { position: relative; }
+
+article:has([data-product-opening]) [data-product-link][aria-label],
+[data-product-link]:not(article *):has(> [data-product-opening]) {
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  &::before {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 2px 10px #133a2926;
+  }
+
+  &::after {
+    width: 32px;
+    height: 32px;
+    background: #72bd3e;
+    -webkit-mask: url('/icons/brand/oweg-o.svg') center / contain no-repeat;
+    mask: url('/icons/brand/oweg-o.svg') center / contain no-repeat;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: oweg-product-turn 1.2s cubic-bezier(.45, 0, .55, 1) infinite;
+    }
+  }
+}
+
+@keyframes oweg-product-turn {
+  to { transform: rotateY(360deg); }
+}

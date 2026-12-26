@@ -1,0 +1,37 @@
+.edge {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  pointer-events: none;
+  --rail-edge-surface: #fafbf7;
+}
+
+.edge[data-direction="left"] { left: var(--rail-edge-inset, 0px); --rail-edge-angle: 90deg; }
+.edge[data-direction="right"] { right: var(--rail-edge-inset, 0px); --rail-edge-angle: 270deg; }
+.edge[data-more="true"] {
+  background: linear-gradient(var(--rail-edge-angle), var(--rail-edge-surface), transparent);
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d9e5d4;
+  border-radius: 50%;
+  background: #fffffff2;
+  color: #23523e;
+  box-shadow: 0 2px 8px #193c301c;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.arrow:hover { background: #eef7e8; }
+.arrow[aria-disabled="true"] { visibility: hidden; pointer-events: none; }
+
+@media (min-width: 640px) {
+  .mobileOnly { display: none; }
+}

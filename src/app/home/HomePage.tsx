@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, MapPin, Pause, Play, UserRound
 import styles from './HomePage.module.css';
 import { useQuery } from '@tanstack/react-query';
 import { ProductCard } from '@/components/modules/ProductCard';
+import { RailEdgeArrows } from '@/components/modules/RailEdgeArrows';
 import { useDeliveryLocation } from "@/contexts/DeliveryLocationProvider";
 import { useAuth } from '@/contexts/AuthProvider';
 import { normalizeBrandKey, resolveBrandLogo, getCollectionLogoUrl, getCollectionLogoScale } from '@/lib/brand-logos';
@@ -87,7 +88,7 @@ function ProductCarousel({
             <button
               type="button"
               onClick={() => scroll('left')}
-              className="oweg-rail-btn hidden sm:inline-flex"
+              className={`oweg-rail-btn ${styles.productDesktopArrow}`}
               aria-label={`Scroll ${title} left`}
             >
               <ChevronLeft className="w-4.5 h-4.5" />
@@ -95,50 +96,53 @@ function ProductCarousel({
             <button
               type="button"
               onClick={() => scroll('right')}
-              className="oweg-rail-btn hidden sm:inline-flex"
+              className={`oweg-rail-btn ${styles.productDesktopArrow}`}
               aria-label={`Scroll ${title} right`}
             >
               <ChevronRight className="w-4.5 h-4.5" />
             </button>
           </div>
         </div>
-        <div
-          ref={scrollRef}
-          className="oweg-rail oweg-rail-bleed scrollbar-hidden"
-          role="region"
-          aria-label={`${title} product carousel`}
-        >
-          {loading
-            ? skeletonCards
-            : [...products]
-                .sort((a, b) => {
-                  // Sort in-stock products first, out-of-stock last
-                  const aInStock = typeof a.inventory_quantity === 'number' && a.inventory_quantity > 0;
-                  const bInStock = typeof b.inventory_quantity === 'number' && b.inventory_quantity > 0;
-                  if (aInStock && !bInStock) return -1;
-                  if (!aInStock && bInStock) return 1;
-                  return 0;
-                })
-                .map((product) => (
-                  <div key={product.id} className="oweg-rail-item">
-                    <ProductCard
-                      id={product.id}
-                      name={product.name}
-                      image={product.image}
-                      price={product.price}
-                      mrp={product.mrp}
-                      discount={product.discount}
-                      limitedDeal={product.limitedDeal}
-                      variant_id={product.variant_id}
-                      variant_count={product.variant_count}
-                      handle={product.handle}
-                      sourceTag={sourceTag}
-                      inventory_quantity={product.inventory_quantity}
-                      showImageFallback
-                      prefetch={false}
-                    />
-                  </div>
-                ))}
+        <div className={styles.productRail}>
+          <div
+            ref={scrollRef}
+            className="oweg-rail oweg-rail-bleed scrollbar-hidden"
+            role="region"
+            aria-label={`${title} product carousel`}
+          >
+            {loading
+              ? skeletonCards
+              : [...products]
+                  .sort((a, b) => {
+                    // Sort in-stock products first, out-of-stock last
+                    const aInStock = typeof a.inventory_quantity === 'number' && a.inventory_quantity > 0;
+                    const bInStock = typeof b.inventory_quantity === 'number' && b.inventory_quantity > 0;
+                    if (aInStock && !bInStock) return -1;
+                    if (!aInStock && bInStock) return 1;
+                    return 0;
+                  })
+                  .map((product) => (
+                    <div key={product.id} className="oweg-rail-item">
+                      <ProductCard
+                        id={product.id}
+                        name={product.name}
+                        image={product.image}
+                        price={product.price}
+                        mrp={product.mrp}
+                        discount={product.discount}
+                        limitedDeal={product.limitedDeal}
+                        variant_id={product.variant_id}
+                        variant_count={product.variant_count}
+                        handle={product.handle}
+                        sourceTag={sourceTag}
+                        inventory_quantity={product.inventory_quantity}
+                        showImageFallback
+                        prefetch={false}
+                      />
+                    </div>
+                  ))}
+          </div>
+          {!loading && <RailEdgeArrows trackRef={scrollRef} label={title} mobileOnly />}
         </div>
       </div>
     </section>
@@ -146,13 +150,20 @@ function ProductCarousel({
 }
 
 // Hero Banner Component
+const HERO_ARTWORK_DIRECTORY = '/main-banners/category-carousel-v1';
 const HERO_SLIDES = [
-  { src: '/main-banners/creative-v2/home-desktop.webp', mobileSrc: '/main-banners/creative-v2/home-mobile.webp', href: '/c/home-appliances', label: 'Big little home upgrades — shop the home sale, up to 80% off' },
-  { src: '/main-banners/creative-v2/bags-desktop.webp', mobileSrc: '/main-banners/creative-v2/bags-mobile.webp', href: '/c/bags', label: 'Carry a little more you — shop everyday bags' },
-  { src: '/main-banners/creative-v2/technology-desktop.webp', mobileSrc: '/main-banners/creative-v2/technology-mobile.webp', href: '/c/computer-%26-mobile-accessories', label: 'Plug into possibilities — shop computer and mobile accessories' },
-  { src: '/main-banners/creative-v2/health-desktop.webp', mobileSrc: '/main-banners/creative-v2/health-mobile.webp', href: '/c/health-care', label: 'A moment, just for you — shop Sassiest Health Care' },
-  { src: '/main-banners/creative-v2/kitchen-desktop.webp', mobileSrc: '/main-banners/creative-v2/kitchen-mobile.webp', href: '/c/kitchen-appliances', label: 'Good food. Great company. — shop kitchen appliances' },
-];
+  { artwork: 'home-appliances', href: '/c/home-appliances', label: 'Explore Home Appliances' },
+  { artwork: 'kitchen-appliances', href: '/c/kitchen-appliances', label: 'Explore Kitchen Appliances' },
+  { artwork: 'beauty-personal-care', href: '/c/beauty-%26-personal-care', label: 'Explore Beauty & Personal Care' },
+  { artwork: 'toys-games', href: '/c/toys-%26-games', label: 'Explore Toys & Games' },
+  { artwork: 'stationery', href: '/c/stationery', label: 'Explore Stationery' },
+  { artwork: 'home-utilities', href: '/c/home-appliances/home-utilities', label: 'Explore Home Utilities' },
+].map(({ artwork, href, label }) => ({
+  src: `${HERO_ARTWORK_DIRECTORY}/${artwork}-desktop.webp`,
+  mobileSrc: `${HERO_ARTWORK_DIRECTORY}/${artwork}-mobile.webp`,
+  href,
+  label,
+}));
 
 /**
  * Full-width banner that keeps the artwork's own aspect ratio, so images are
@@ -161,6 +172,7 @@ const HERO_SLIDES = [
 function BannerTile({
   src,
   href,
+  onClick,
   alt,
   priority = false,
   ratio = '3.28',
@@ -168,28 +180,44 @@ function BannerTile({
   className = '',
 }: {
   src: string;
-  href: string;
   alt: string;
   priority?: boolean;
   ratio?: string;
   sizes?: string;
   className?: string;
-}) {
+} & (
+  | { href: string; onClick?: never }
+  | { href?: never; onClick: () => void }
+)) {
+  const tileClass = `oweg-media group block w-full ${className}`;
+  const image = (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+      sizes={sizes}
+      priority={priority}
+    />
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-label={`${alt} — scroll to top`}
+        className={`${tileClass} cursor-pointer`} style={{ aspectRatio: ratio }}>
+        {image}
+      </button>
+    );
+  }
+
   return (
     <CategoryLink
       href={href}
       aria-label={alt}
-      className={`oweg-media group block w-full ${className}`}
+      className={tileClass}
       style={{ aspectRatio: ratio }}
     >
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.035]"
-        sizes={sizes}
-        priority={priority}
-      />
+      {image}
     </CategoryLink>
   );
 }
@@ -292,7 +320,7 @@ function HeroBanner() {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* One responsive image stage; preserve the complete supplied SVG artwork. */}
+      {/* Each viewport uses its own WebP composition within the same responsive stage. */}
       <div className={`${styles.heroStage} relative w-full`}>
         {!heroReady && (
           <div className="absolute inset-0 z-10 bg-gradient-to-r from-gray-100 via-gray-50 to-gray-100 animate-pulse" />
@@ -356,25 +384,24 @@ function HeroBanner() {
 function PromoBanners() {
   const banners = [
     {
-      image: '/Inductions_Cooktops_banner.png',
-      href: '/c/inductions-%26-cooktops',
+      image: '/page-banners/ovens-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-electric-ovens',
+      alt: 'Shop electric ovens',
+    },
+    {
+      image: '/page-banners/knife-sets-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-knife-sets',
+      alt: 'Shop knife sets',
+    },
+    {
+      image: '/page-banners/hand-blender-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-hand-blenders',
+      alt: 'Shop hand blenders',
+    },
+    {
+      image: '/page-banners/inductions-cooktops-915x380.webp',
+      href: '/c/kitchen-appliances/kitchen-appliances-inductions-cooktops',
       alt: 'Shop inductions and cooktops',
-
-    },
-    {
-      image: '/Iron_banner.png',
-      href: '/c/iron',
-      alt: 'Shop irons',
-    },
-    {
-      image: '/kettles_banner.png',
-      href: '/c/kettles',
-      alt: 'Shop kettles',
-    },
-    {
-      image: '/Gas_Stoves_Hobs_banner.png',
-      href: '/c/gas-stoves-%26-hobs',
-      alt: 'Shop gas stoves and hobs',
     },
   ];
 
@@ -383,8 +410,8 @@ function PromoBanners() {
       <div className="oweg-container">
         <div className="oweg-section-head">
           <div>
-            <p className={styles.eyebrow}>Make room for the everyday</p>
-            <h2 className="oweg-title">A little kitchen inspiration</h2>
+            <p className={styles.eyebrow}>Elevate your everyday</p>
+            <h2 className="oweg-title">Everything Your Kitchen Deserves</h2>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -394,7 +421,7 @@ function PromoBanners() {
               src={banner.image}
               href={banner.href}
               alt={banner.alt}
-              ratio="2.41"
+              ratio="915 / 380"
               sizes="(min-width: 1024px) 25vw, 50vw"
             />
           ))}
@@ -404,8 +431,9 @@ function PromoBanners() {
   );
 }
 
-/** Supplied artwork includes its own label and frame. */
 function CategoryStrip() {
+  const trackRef = useRef<HTMLDivElement>(null);
+
   return (
     <section id="home-categories" className={`oweg-section-tight ${styles.categories}`}>
       <div className="oweg-container">
@@ -414,23 +442,31 @@ function CategoryStrip() {
             <h2 className="oweg-title">Shop by Sub-Category</h2>
           </div>
         </div>
-        <div className={styles.categoryGrid} role="region" aria-label="Shop subcategories" tabIndex={0}>
-          {HOME_SUBCATEGORIES.map((cat) => (
-            <CategoryLink
-              key={cat.href}
-              href={cat.href}
-              prefetch={false}
-              className={`group ${styles.categoryTile}`}
-            >
-              {/* Pre-sized local assets avoid sending full artwork for a small tile. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/subcategory-banners/responsive/${cat.image.replace(/\.[^.]+$/, '')}-160.webp`}
-                srcSet={[160, 240, 320].map(width => `/subcategory-banners/responsive/${cat.image.replace(/\.[^.]+$/, '')}-${width}.webp ${width}w`).join(', ')}
-                alt={cat.title} width={1145} height={1536} loading="lazy" decoding="async"
-                sizes="(max-width: 639px) 72px, 104px" className={styles.categoryArtwork}
-                style={cat.artworkScale ? { transform: `scale(${cat.artworkScale})` } : undefined} />
-            </CategoryLink>
-          ))}
+        <div className={styles.categoryRail}>
+          <div ref={trackRef} className={styles.categoryGrid} role="region" aria-label="Shop subcategories" tabIndex={0}>
+            {HOME_SUBCATEGORIES.map((cat) => (
+              <CategoryLink
+                key={cat.href}
+                href={cat.href}
+                prefetch={false}
+                className={`group ${styles.categoryTile}`}
+              >
+                <span className={styles.categoryPhoto}>
+                  {/* Keep the photo separate so the visible label can scale independently. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/subcategory-banners/responsive/${cat.artwork}-160.webp`}
+                    srcSet={[160, 240, 320].map(width => `/subcategory-banners/responsive/${cat.artwork}-${width}.webp ${width}w`).join(', ')}
+                    alt="" width={240} height={320} loading="lazy" decoding="async"
+                    sizes="clamp(96px, 8.3vw, 114px)" className={styles.categoryArtwork} />
+                </span>
+                <span className={styles.categoryLabel}>
+                  <Image src={`/icons/catalog/${cat.icon}.svg`} alt="" width={24} height={24} className={styles.categoryIcon} />
+                  <span>{cat.title}</span>
+                </span>
+              </CategoryLink>
+            ))}
+          </div>
+          <RailEdgeArrows trackRef={trackRef} label="subcategories" />
         </div>
       </div>
     </section>
@@ -471,6 +507,8 @@ export default function HomePage({
   const [placeLoading, setPlaceLoading] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+
+  const brandRailRef = useRef<HTMLDivElement>(null);
 
   const homeFeedQuery = useQuery({
     queryKey: ['home-feed'],
@@ -653,17 +691,17 @@ export default function HomePage({
         <section className="oweg-section-tight">
           <div className={`oweg-container ${styles.pageBannerPair}`}>
             <BannerTile
-              src="/page-banners/appliances-wide-v2.webp"
+              src="/page-banners/appliances-wide-v3.webp"
               href="/c/kitchen-appliances"
               alt="Up to 80% off selected appliances — shop kitchen appliances"
-              ratio="3.28"
+              ratio="1600 / 537"
               sizes="(min-width: 640px) 50vw, 100vw"
             />
             <BannerTile
-              src="/page-banners/coupon-wide-v2.webp"
-              href="/coupon-policy"
-              alt="Use OWEG10 on your first purchase — view coupon terms"
-              ratio="3.28"
+              src="/page-banners/coupon-wide-v3.webp"
+              onClick={() => window.scrollTo({ top: 0, left: 0 })}
+              alt="Use OWEG10 on your first purchase"
+              ratio="1600 / 537"
               sizes="(min-width: 640px) 50vw, 100vw"
             />
           </div>
@@ -748,17 +786,17 @@ export default function HomePage({
               <section className="oweg-section-tight">
                 <div className={`oweg-container ${styles.giftingRow}`}>
                   <BannerTile
-                    src="/page-banners/fans-wide-v2.webp"
+                    src="/page-banners/fans-wide-v3.webp"
                     href="/c/ceiling-fans"
                     alt="Shop ceiling fans"
-                    ratio="3.28"
+                    ratio="1600 / 537"
                     sizes="(min-width: 640px) 50vw, 100vw"
                   />
                   <BannerTile
-                    src="/page-banners/gifting-wide-v2.webp"
+                    src="/page-banners/gifting-wide-v3.webp"
                     href="/c/kitchen-appliances"
                     alt="Gifting items — explore kitchen appliances and gift ideas"
-                    ratio="3.28"
+                    ratio="1600 / 537"
                     sizes="(min-width: 640px) 50vw, 100vw"
                   />
                 </div>
@@ -805,34 +843,37 @@ export default function HomePage({
                   <p className="oweg-subtle mt-1">Familiar names. Fresh possibilities.</p>
                 </div>
               </div>
-              <div className="oweg-rail oweg-rail-bleed scrollbar-hidden">
-                {brandCollections.map((brand) => {
-                  const logo = resolveBrandLogo({
-                    title: brand.title,
-                    handle: brand.handle,
-                    logoUrl: getCollectionLogoUrl(brand.metadata),
-                    logoScale: getCollectionLogoScale(brand.metadata),
-                  });
-                  const slug = brand.handle || normalizeBrandKey(brand.title) || brand.id;
-                  return (
-                    <Link
-                      key={brand.id}
-                      href={`/brands/${encodeURIComponent(slug)}?from=home`}
-                      className="oweg-surface-card group flex h-24 w-[150px] items-center justify-center overflow-hidden px-3 py-2 transition hover:-translate-y-1 hover:shadow-[var(--oweg-shadow-md)] sm:w-[170px]"
-                    >
-                      <BrandLogoImage
-                        src={logo.src}
-                        alt={brand.title || 'Brand logo'}
-                        scale={logo.scale}
-                        maxWidth={136}
-                        maxHeight={64}
-                        parentMaxWidth={144}
-                        parentMaxHeight={72}
-                        onError={brandLogoFallbackHandler}
-                      />
-                    </Link>
-                  );
-                })}
+              <div className={styles.productRail}>
+                <div ref={brandRailRef} className="oweg-rail oweg-rail-bleed scrollbar-hidden" role="region" aria-label="Top brands">
+                  {brandCollections.map((brand) => {
+                    const logo = resolveBrandLogo({
+                      title: brand.title,
+                      handle: brand.handle,
+                      logoUrl: getCollectionLogoUrl(brand.metadata),
+                      logoScale: getCollectionLogoScale(brand.metadata),
+                    });
+                    const slug = brand.handle || normalizeBrandKey(brand.title) || brand.id;
+                    return (
+                      <Link
+                        key={brand.id}
+                        href={`/brands/${encodeURIComponent(slug)}?from=home`}
+                        className="oweg-surface-card group flex h-24 w-[150px] items-center justify-center overflow-hidden px-3 py-2 transition hover:-translate-y-1 hover:shadow-[var(--oweg-shadow-md)] sm:w-[170px]"
+                      >
+                        <BrandLogoImage
+                          src={logo.src}
+                          alt={brand.title || 'Brand logo'}
+                          scale={logo.scale}
+                          maxWidth={136}
+                          maxHeight={64}
+                          parentMaxWidth={144}
+                          parentMaxHeight={72}
+                          onError={brandLogoFallbackHandler}
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+                <RailEdgeArrows trackRef={brandRailRef} label="top brands" mobileOnly />
               </div>
             </div>
           </section>
