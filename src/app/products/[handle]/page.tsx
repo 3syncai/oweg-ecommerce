@@ -2,6 +2,7 @@ import { cache } from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fetchProductDetail } from "@/lib/medusa";
+import { productDetailPath } from "@/lib/seo";
 import ProductDetailPageContent from "@/app/productDetail/productDetail";
 
 type PageProps = {
@@ -40,6 +41,9 @@ export async function generateMetadata({
     title: product.title,
     description:
       product.subtitle || product.description || `Buy ${product.title} at OWEG`,
+    alternates: {
+      canonical: productDetailPath(product.handle || product.id),
+    },
   };
 }
 

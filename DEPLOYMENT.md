@@ -227,6 +227,17 @@ MEDUSA_ADMIN_ONBOARDING_NEXTJS_DIRECTORY=../
 NODE_ENV=production
 ```
 
+### Keep preview and staging sites out of search
+
+Set `SITE_NO_INDEX=true` in the preview/staging deployment environment before
+building the frontend. The app then emits a site-wide `noindex, nofollow` meta
+tag and omits the sitemap URL from `/robots.txt`. Crawlers can still visit
+pages to read the noindex tag. Keep this unset or set to `false` for
+the public production deployment, then rebuild after changing the variable.
+
+This setting is intentionally separate from `NODE_ENV`: preview deployments
+also commonly run with `NODE_ENV=production`.
+
 ### Generating Secrets
 
 For `JWT_SECRET` and `COOKIE_SECRET`, generate strong random strings:

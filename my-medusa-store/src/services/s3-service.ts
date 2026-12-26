@@ -4,6 +4,7 @@ import {
     DeleteObjectCommand,
     GetObjectCommand,
 } from "@aws-sdk/client-s3"
+import { randomUUID } from "node:crypto"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { s3PublicObjectUrl } from "../lib/s3-access"
 
@@ -156,6 +157,41 @@ export class S3Service {
             Key: key,
         })
         await this.s3Client.send(command)
+    }
+
+    /** Upload a public image for a storefront blog post. */
+    async uploadBlogImage(
+        file: Buffer,
+        fileName: string,
+        mimeType: string
+    ): Promise<{ url: string; key: string }> {
+        const ext = this.extensionFromMime(mimeType, fileName)
+        if (!["png", "jpg", "webp"].includes(ext)) {
+            throw new Error("Unsupported blog image type")
+        }
+        const datePath = new Date().toISOString().slice(0, 10).replace(/-/g, "/")
+        const key = `blog/${datePath}/${randomUUID()}.${ext}`
+        await this.s3Client.send(new PutObjectCommand({
+            Bucket: this.bucketName,
+            Key: key,
+            Body: file,
+            ContentType: mimeType,
+            CacheControl: "public, max-age=86400",
+            Metadata: {
+                purpose: "blog-image",
+                original_name: this.sanitizeForPath(fileName),
+            },
+        }))
+        return { url: this.buildPublicUrl(key), key }
+    }
+
+    async deleteBlogImage(key: string): Promise<void> {
+        const cleanKey = String(key || "").replace(/^\/+/, "")
+        if (!cleanKey.startsWith("blog/") || cleanKey.includes("..")) return
+        await this.s3Client.send(new DeleteObjectCommand({
+            Bucket: this.bucketName,
+            Key: cleanKey,
+        }))
     }
 
     private extensionFromMime(mimeType: string, fileName: string): string {
