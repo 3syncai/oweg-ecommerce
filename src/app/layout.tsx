@@ -58,10 +58,6 @@ const plusJakarta = localFont({
   display: "swap",
 });
 
-const Header = dynamic(() => import("./header/Header"), {
-  loading: () => <HeaderSkeleton />,
-});
-
 const siteMetadataBase = new URL(
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://www.oweg.in",
 );

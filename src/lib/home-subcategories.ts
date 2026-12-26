@@ -50,7 +50,7 @@ type HomeSubcategory = { title: string; artwork: string; icon: string; href: str
 export const HOME_SUBCATEGORIES: readonly HomeSubcategory[] = [
   { title: 'Coffee Cups & Mugs', artwork: 'coffee-cups-mugs-cutout', icon: 'subcategory-coffee-cups-and-mugs', href: '/c/kitchen-appliances/coffee-cups-%26-mugs' },
   { title: 'Coolers', artwork: 'coolers-cutout', icon: 'subcategory-home-appliances-air-coolers', href: '/c/home-appliances/home-appliances-air-coolers' },
-  { title: 'Pressure Cookers', artwork: 'pressure-cookers-photo', icon: 'subcategory-kitchen-appliances-pressure-cookers', href: '/c/kitchen-appliances/kitchen-appliances-pressure-cooker' },
+  { title: 'Pressure Cookers', artwork: 'pressure-cookers-photo', icon: 'subcategory-kitchen-appliances-pressure-cookers', href: PRESSURE_COOKER_CANONICAL_PATH },
   { title: 'Home Decor', artwork: 'home-decor-cutout', icon: 'subcategory-home-appliances-home-decor', href: '/c/home-appliances/home-appliances-home-decor' },
   { title: 'Irons', artwork: 'irons-cutout', icon: 'subcategory-home-appliances-iron', href: '/c/home-appliances/home-appliances-iron' },
   { title: 'Kettles', artwork: 'kettles-photo', icon: 'subcategory-home-appliances-kettles', href: '/c/home-appliances/home-appliances-kettles' },
