@@ -1,7 +1,13 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import { Pool } from "pg"
-import { getEasyShipProvider } from "../../../../services/easy-ship"
+import {
+  configuredEasyShipProviders,
+  getEasyShipProvider,
+  getItlMode,
+  parseEasyShipProviderName,
+  type EasyShipProviderName,
+} from "../../../../services/easy-ship"
 import { loadReturnPacketBookingDetail } from "../../../../lib/return-packet-booking-queue"
 import {
   buildVendorPickupAddress,
@@ -84,26 +90,39 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     const breadth = parsePos(q.breadth, suggested.breadth)
     const height = parsePos(q.height, suggested.height)
 
-    const provider = getEasyShipProvider()
     const meta = getReturnMetadata(request)
+    const storedProvider = parseEasyShipProviderName(meta.reverse_shipping_provider)
+    const provider = getEasyShipProvider(storedProvider)
 
     let couriers: any[] = []
     let courierError: string | null = null
-    try {
-      const listed = await provider.listCouriers({
-        pickup_postcode: pickupPostcode,
-        delivery_postcode: delivery.pin_code,
-        weight,
-        length,
-        breadth,
-        height,
-        cod: false,
-        is_return: true,
+    const configured: EasyShipProviderName[] = configuredEasyShipProviders()
+    const results = await Promise.allSettled(
+      configured.map(async (name) => {
+        const listed = await getEasyShipProvider(name).listCouriers({
+          pickup_postcode: pickupPostcode,
+          delivery_postcode: delivery.pin_code,
+          weight,
+          length,
+          breadth,
+          height,
+          cod: false,
+          is_return: true,
+        })
+        return (listed.couriers || []).map((courier) => ({
+          ...courier,
+          provider: name,
+          test_mode: name === "itl" && getItlMode() === "dummy",
+        }))
       })
-      couriers = listed.couriers || []
-    } catch (e: any) {
-      courierError = e?.message || "Failed to load reverse couriers"
-    }
+    )
+    const errors: string[] = []
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") couriers.push(...result.value)
+      else errors.push(`${configured[index]}: ${result.reason?.message || "Failed to load reverse couriers"}`)
+    })
+    if (!configured.length) errors.push("No delivery rate providers are configured")
+    courierError = errors.length ? errors.join(" · ") : null
 
     const booked = Boolean(
       request.shiprocket_order_id ||
@@ -221,6 +240,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const body = ((req as any).body || {}) as Record<string, unknown>
+    const selectedProvider = parseEasyShipProviderName(body.provider)
+    if (body.provider != null && body.provider !== "" && !selectedProvider) {
+      return res.status(400).json({ message: "Select a valid delivery provider" })
+    }
     const courierId = Number(body.courier_id)
     const courierName = String(body.courier_name || "").trim()
     const rateRaw = body.rate != null ? Number(body.rate) : Number(body.freight_charge)
@@ -238,6 +261,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       req,
       returnRequestId: request.id,
       vendorId,
+      providerName: selectedProvider,
+      courierService: typeof body.courier_service === "string" ? body.courier_service : null,
       courierOverride: {
         courier_id: courierId,
         courier_name: courierName,

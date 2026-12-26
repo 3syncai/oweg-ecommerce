@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { ProductLink } from '@/components/modules/ProductLink'
 import { ChevronLeft, ChevronRight, Zap, ArrowRight } from 'lucide-react'
-import { Heart, ImageOff } from 'lucide-react'
+import { ImageOff } from 'lucide-react'
 import axios from 'axios'
 import { useAuth } from '@/contexts/AuthProvider'
-import { useAddToWishlistWithNotification } from '@/hooks/useWishlistMutations'
+import { WishlistHeartButton } from "@/components/ui/WishlistHeartButton";
 import { ProductCardQuickActions } from '@/components/modules/ProductCardQuickActions'
+import { RailEdgeArrows } from '@/components/modules/RailEdgeArrows'
 import styles from './FlashSaleSection.module.css'
 import { flashSaleCountdown, flashSaleTimerUnits, flashSaleTitle } from '@/lib/flash-sale-display'
 
@@ -28,7 +30,7 @@ type FlashSaleProduct = {
     mrp?: number
     price?: number
   }
-  display_pricing?: { variant_id: string; price: number; mrp: number; from: boolean }
+  seller?: string
   variant_id?: string
   flash_sale_price?: number // Flash sale price in rupees
   original_price?: number // Original price in rupees
@@ -61,6 +63,7 @@ const FlashSaleSection: React.FC<{ showImageFallback?: boolean; inStockOnly?: bo
   const [loading, setLoading] = useState(!initialData)
   const [timeRemaining, setTimeRemaining] = useState(() => flashSaleCountdown(initialData?.flash_sale?.time_remaining_ms ?? 0))
   const [failed, setFailed] = useState(false)
+  const [expiredAt, setExpiredAt] = useState<string | null>(null)
   const fetching = useRef(false)
   const refreshedExpiry = useRef<string | null>(null)
 
@@ -71,7 +74,7 @@ const FlashSaleSection: React.FC<{ showImageFallback?: boolean; inStockOnly?: bo
       const query = new URLSearchParams()
       if (inStockOnly) query.set('in_stock', '1')
       if (view === 'all') query.set('all', '1')
-      const response = await axios.get(`/api/medusa/flash-sale/products${query.size ? `?${query}` : ''}`)
+      const response = await axios.get(`/api/medusa/flash-sale/products${query.size ? `?${query}` : ''}`, { timeout: 20000 })
       setFailed(response.status !== 200 || response.data?.unavailable === true)
       setFlashSaleData(response.status === 200 ? response.data : { active: false, flash_sale: null, products: [] })
     } catch {
@@ -106,6 +109,7 @@ const FlashSaleSection: React.FC<{ showImageFallback?: boolean; inStockOnly?: bo
       if (remaining > 0) {
         updateCountdown(remaining)
       } else {
+        setExpiredAt(expiresAt)
         setTimeRemaining({ days: 0, hours: 0, minutes: 0, seconds: 0 })
         // One request per expiry; regular minute polling handles retries.
         if (refreshedExpiry.current !== expiresAt && document.visibilityState !== 'hidden') {
@@ -130,13 +134,34 @@ const FlashSaleSection: React.FC<{ showImageFallback?: boolean; inStockOnly?: bo
     return view === 'all' ? <div className="oweg-container" role="status"><p>Loading flash sale deals…</p><div className={styles.grid} aria-hidden="true">{Array.from({length: 8}, (_, i) => <div key={i} className={styles.skeleton} />)}</div></div> : <FlashSaleSkeleton />
   }
 
-  if (!flashSaleData?.active || !flashSaleData?.flash_sale || !flashSaleData?.products || flashSaleData.products.length === 0) {
-    return view === 'all' ? <div className="oweg-container space-y-4 py-10">
-      <h1 className="oweg-title">Flash sale deals</h1>
-      <p role={failed ? 'alert' : 'status'}>{failed ? 'Deals couldn’t load. Please try again.' : 'There are no active in-stock deals right now. Check back soon.'}</p>
-      {failed && <button type="button" className={styles.browse} onClick={() => void fetchFlashSale()}>Try again</button>}
-      <Link href="/" className="underline">Back to shopping</Link>
-    </div> : null
+  const saleExpired = expiredAt !== null && flashSaleData?.flash_sale?.expires_at === expiredAt
+  if (!flashSaleData?.active || !flashSaleData.flash_sale || saleExpired || !flashSaleData.products?.length) {
+    if (view !== 'all') return null
+
+    return (
+      <div className="oweg-container">
+        <section className={styles.emptyState} aria-labelledby="flash-sale-title">
+          <div className={styles.emptyArt}>
+            <Image src="/images/flash-sale-empty.webp" alt="" width={480} height={480} unoptimized />
+          </div>
+          <div className={styles.emptyContent}>
+            <h1 id="flash-sale-title"><Zap size={18} aria-hidden /> Flash Sale</h1>
+            <div role={failed ? 'alert' : 'status'}>
+              <h2>{failed ? 'We couldn’t load the deals' : 'No deals right now'}</h2>
+              <p>{failed ? 'Please try again in a moment.' : 'Check back soon for the next flash sale, or explore OWEG Specials.'}</p>
+            </div>
+            <div className={styles.emptyActions}>
+              {failed ? (
+                <button type="button" onClick={() => void fetchFlashSale()}>Try again</button>
+              ) : (
+                <Link href="/specials">Explore Specials <ArrowRight size={18} aria-hidden /></Link>
+              )}
+              <Link href="/">Back to shopping</Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    )
   }
 
   return <FlashSaleShowcase data={flashSaleData} timeRemaining={timeRemaining} showImageFallback={showImageFallback} view={view} />
@@ -163,6 +188,9 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
     const amount = Math.max(200, Math.round(node.clientWidth * 0.8))
     node.scrollBy({ left: direction * amount, behavior: 'smooth' })
   }
+  const cards = data.products.map(product => (
+    <FlashSaleProductCard key={product.variant_id ?? product.id} product={product} showImageFallback={showImageFallback} />
+  ))
 
   return (
     <section className={`oweg-section-tight ${view === 'all' ? styles.allDeals : ''}`} aria-label={title}>
@@ -182,11 +210,16 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
               <button type="button" onClick={() => scrollByPage(1)} aria-label="Scroll flash sale right"><ChevronRight size={18} /></button>
             </div>}
           </div>
-          <div ref={scrollRef} className={view === 'all' ? styles.grid : styles.track} role="region" aria-label={view === 'all' ? 'All flash sale products' : 'Flash Sale product carousel'} tabIndex={view === 'all' ? undefined : 0}>
-            {data.products.map(product => (
-              <FlashSaleProductCard key={product.id} product={product} showImageFallback={showImageFallback} />
-            ))}
-          </div>
+          {view === 'all' ? (
+            <div className={styles.grid} role="region" aria-label="All flash sale products">{cards}</div>
+          ) : (
+            <div className={styles.carouselRail}>
+              <div ref={scrollRef} className={styles.track} role="region" aria-label="Flash Sale product carousel" tabIndex={0}>
+                {cards}
+              </div>
+              <RailEdgeArrows trackRef={scrollRef} label="flash sale" mobileOnly />
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -197,10 +230,9 @@ export function FlashSaleShowcase({ data, timeRemaining, showImageFallback = fal
 function FlashSaleProductCard({ product, showImageFallback }: { product: FlashSaleProduct; showImageFallback?: boolean }) {
   const [failedImage, setFailedImage] = useState<string | null>(null)
   const { customer } = useAuth()
-  const { addToWishlist, isLoading: isAddingToWishlist } = useAddToWishlistWithNotification(product.id)
 
   // Get variant_id from product
-  const variantId = product.display_pricing?.variant_id || product.variant_id || product.variants?.[0]?.id || null
+  const variantId = product.variant_id || null
 
   // Defensive coercion: Postgres NUMERIC columns serialize as strings
   // ("900.00"), so `flash_sale_price` / `original_price` may arrive as
@@ -224,11 +256,11 @@ function FlashSaleProductCard({ product, showImageFallback }: { product: FlashSa
     return '/placeholder-product.png'
   }
 
-  const price = toNumber(product.display_pricing?.price ?? product.flash_sale_price ?? product.metadata?.price)
-  const mrp = toNumber(product.display_pricing?.mrp ?? product.original_price ?? product.metadata?.mrp)
+  const price = toNumber(product.flash_sale_price ?? product.metadata?.price)
+  const mrp = toNumber(product.original_price)
   const discount = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0
   const imageUrl = getProductImage()
-  const productHref = `/productDetail/${encodeURIComponent(product.id)}`
+  const productHref = `/productDetail/${encodeURIComponent(product.id)}?offer=${encodeURIComponent(variantId || "")}&deal=${price}`
 
   const isWishlisted = (() => {
     const list = (customer?.metadata as Record<string, unknown> | undefined)?.wishlist
@@ -236,33 +268,27 @@ function FlashSaleProductCard({ product, showImageFallback }: { product: FlashSa
     return list.map((itemId) => String(itemId)).includes(String(product.id))
   })()
 
-  const handleWishlist = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault()
-    event.stopPropagation()
-    await addToWishlist(product.id)
-  }
 
   return (
     <article className={styles.card}>
       <div className={styles.media}>
-        <Link href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
+        <ProductLink href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
           {showImageFallback && failedImage === imageUrl ? (
             <div className={styles.fallback} role="img" aria-label={`${product.title}: image unavailable`}><ImageOff size={26} /><span>Image unavailable</span></div>
           ) : <Image src={imageUrl} alt={product.title} fill className={styles.image} sizes="(max-width: 639px) 160px, 190px" onError={showImageFallback ? () => setFailedImage(imageUrl) : undefined} />}
-        </Link>
+        </ProductLink>
         <span className={styles.deal}>Deal</span>
-        <button type="button" onClick={handleWishlist} disabled={isAddingToWishlist} className={styles.wishlist} aria-label={`Add ${product.title} to wishlist`} aria-pressed={isWishlisted}>
-          <Heart size={18} fill={isWishlisted ? 'currentColor' : 'none'} aria-hidden />
-        </button>
+        <WishlistHeartButton productId={product.id} name={product.title} size={18} saved={isWishlisted} className={styles.wishlist} />
       </div>
       <div className={styles.body}>
-        <Link href={productHref} prefetch={false} className={styles.title}>{product.title}</Link>
+        <ProductLink href={productHref} prefetch={false} className={styles.title}>{product.title}</ProductLink>
+        {product.seller && <small className="break-words">{product.seller}</small>}
         <div className={styles.pricing}>
-          <span className={styles.price}>{product.display_pricing?.from && <span className={styles.from}>From </span>}{inr.format(price)}</span>
-          {mrp > price && <del>{inr.format(mrp)}</del>}
-          {discount > 0 && <span className={styles.discount}>{discount}% OFF</span>}
+          <span className={styles.price}>{inr.format(price)}</span>
+          {mrp > price && <del aria-label={`Regular price ${inr.format(mrp)}`}>Was {inr.format(mrp)}</del>}
+          {discount > 0 && <span className={styles.discount}>{discount}% OFF · Save {inr.format(mrp - price)}</span>}
         </div>
-        <ProductCardQuickActions variantId={variantId ?? undefined} selectionHref={product.variants?.length === 1 ? undefined : productHref} productName={product.title} isHovered={false} layout="inline" />
+        <ProductCardQuickActions variantId={variantId ?? undefined} expectedFlashPrice={price} productName={product.title} isHovered={false} layout="inline" />
       </div>
     </article>
   )

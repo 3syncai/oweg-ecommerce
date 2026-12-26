@@ -99,12 +99,15 @@ export async function sendFcmMessage(input: {
   tag?: string
   clickToken?: string
   ttlSeconds: number
+  /** Extra string data for deep links, e.g. { order_id }. Merged under url/path/clickToken/tag. */
+  extraData?: Record<string, string>
 }) {
   const account = readServiceAccount()
   if (!account) throw Object.assign(new Error("FCM is not configured"), { statusCode: 503 })
   const projectId = process.env.FCM_PROJECT_ID || account.project_id
   const accessToken = await getAccessToken(account)
   const data: Record<string, string> = {
+    ...(input.extraData ?? {}),
     url: input.url,
     path: input.url,
   }
@@ -149,7 +152,8 @@ export async function sendFcmMessage(input: {
         authorization: `Bearer ${accessToken}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ message }),
+      // FCM_VALIDATE_ONLY=true makes Google check credentials and message format without delivering anything.
+      body: JSON.stringify({ message, ...(process.env.FCM_VALIDATE_ONLY === "true" ? { validate_only: true } : {}) }),
       signal: AbortSignal.timeout(4000),
     }
   )

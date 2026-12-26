@@ -2,6 +2,7 @@ import {
   listOpenVendorShipmentsForSync,
   syncVendorShipmentTracking,
 } from "../lib/vendor-shipment-tracking-sync"
+import { syncOpenReturnShipments } from "../lib/vendor-return-tracking-sync"
 import { getVendorProductIds } from "../lib/vendor-order-workflow"
 
 /**
@@ -68,6 +69,13 @@ export default async function syncVendorShipmentTrackingJob(container: any) {
   }
 
   logger.info(`[shipment-sync-job] done updated=${updated}/${targets.length}`)
+
+  try {
+    const returnsUpdated = await syncOpenReturnShipments(container, 40)
+    logger.info(`[shipment-sync-job] return pickups updated=${returnsUpdated}`)
+  } catch (error: any) {
+    logger.warn(`[shipment-sync-job] return sync failed: ${error?.message}`)
+  }
 }
 
 export const config = {

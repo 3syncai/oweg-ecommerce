@@ -69,6 +69,7 @@ export async function middleware(request: NextRequest) {
     "/claims",
     "/reports",
     "/messages",
+    "/notifications",
     "/settings",
     "/search",
   ];

@@ -32,11 +32,26 @@ type QueueItem = {
 }
 
 type Courier = {
+  provider?: "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax"
   courier_id: number
   courier_name: string
+  courier_service?: string | null
   rate: number | null
   etd: string | null
   freight_charge: number | null
+}
+
+function courierKey(courier: Courier) {
+  return `${courier.provider || "itl"}:${courier.courier_id}`
+}
+
+function providerLabel(provider?: string | null) {
+  if (provider === "shiprocket") return "Shiprocket"
+  if (provider === "ekart") return "Ekart"
+  if (provider === "xpressbees") return "Xpressbees"
+  if (provider === "shadowfax") return "Shadowfax"
+  if (provider === "itl") return "ITL"
+  return provider || "ITL"
 }
 
 type DetailPayload = {
@@ -113,7 +128,7 @@ const ReturnPacketBookingPage = () => {
   const [detail, setDetail] = useState<DetailPayload | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [booking, setBooking] = useState(false)
-  const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null)
+  const [selectedCourierId, setSelectedCourierId] = useState<string | null>(null)
   const [pkg, setPkg] = useState({ weight: "", length: "", breadth: "", height: "" })
 
   const loadQueue = useCallback(async () => {
@@ -198,7 +213,7 @@ const ReturnPacketBookingPage = () => {
         breadth: String(data.package?.breadth ?? ""),
         height: String(data.package?.height ?? ""),
       })
-      setSelectedCourierId(data.couriers?.[0]?.courier_id || null)
+      setSelectedCourierId(data.couriers?.[0] ? courierKey(data.couriers[0]) : null)
     } catch (e: any) {
       toast.error(e?.message || "Failed to open booking")
       setSelected(null)
@@ -235,7 +250,7 @@ const ReturnPacketBookingPage = () => {
       if (!res.ok) throw new Error(data.message || "Failed to refresh rates")
       setDetail(data)
       if (!selectedCourierId && data.couriers?.[0]) {
-        setSelectedCourierId(data.couriers[0].courier_id)
+        setSelectedCourierId(courierKey(data.couriers[0]))
       }
     } catch (e: any) {
       toast.error(e?.message || "Failed to refresh couriers")
@@ -249,7 +264,7 @@ const ReturnPacketBookingPage = () => {
       toast.error("Select a courier first")
       return
     }
-    const courier = detail?.couriers?.find((c) => c.courier_id === selectedCourierId)
+    const courier = detail?.couriers?.find((c) => courierKey(c) === selectedCourierId)
     setBooking(true)
     try {
       const res = await fetch(`/admin/return-packet-booking/${selected.return_id}`, {
@@ -257,8 +272,10 @@ const ReturnPacketBookingPage = () => {
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          courier_id: selectedCourierId,
+          courier_id: courier?.courier_id,
+          provider: courier?.provider,
           courier_name: courier?.courier_name,
+          courier_service: courier?.courier_service,
           rate: courier?.rate ?? courier?.freight_charge,
         }),
       })
@@ -521,7 +538,7 @@ const ReturnPacketBookingPage = () => {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <Text size="small" className="text-ui-fg-subtle">
-                        Reverse couriers via {detail.provider_label}
+                        Reverse couriers via delivery providers
                       </Text>
                       <Button
                         size="small"
@@ -540,17 +557,17 @@ const ReturnPacketBookingPage = () => {
                     <div className="max-h-56 space-y-1.5 overflow-y-auto">
                       {(detail.couriers || []).map((c) => (
                         <button
-                          key={c.courier_id}
+                          key={courierKey(c)}
                           type="button"
-                          onClick={() => setSelectedCourierId(c.courier_id)}
+                          onClick={() => setSelectedCourierId(courierKey(c))}
                           className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${
-                            selectedCourierId === c.courier_id
+                            selectedCourierId === courierKey(c)
                               ? "border-ui-fg-interactive bg-ui-bg-interactive/10"
                               : "border-ui-border-base hover:bg-ui-bg-subtle"
                           }`}
                         >
                           <span>
-                            <span className="font-medium">{c.courier_name}</span>
+                            <span className="font-medium">{providerLabel(c.provider)} · {c.courier_name}</span>
                             {c.etd ? (
                               <span className="ml-2 text-ui-fg-muted">ETD {c.etd}</span>
                             ) : null}

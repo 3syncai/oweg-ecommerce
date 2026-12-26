@@ -492,8 +492,9 @@ export class ItlProvider implements EasyShipProvider {
     const breadth = Number(payload.breadth) > 0 ? Number(payload.breadth) : 10
     const height = Number(payload.height) > 0 ? Number(payload.height) : 10
     const weightKg = Number(payload.weight) > 0 ? Number(payload.weight) : 0.5
-    // ITL add-order samples use gram-scale integers for small parcels
-    const weightGrams = Math.max(50, Math.round(weightKg * 1000))
+    // ITL order/add expects shipment weight in kg. Sending grams makes ITL reject
+    // the booking with "Shipment #1 weight cannot exceed 150."
+    const shipmentWeightKg = Math.max(0.05, Math.round(weightKg * 1000) / 1000)
 
     const items = Array.isArray(payload.order_items) ? payload.order_items : []
     const products = items.map((item: any) => ({
@@ -587,7 +588,7 @@ export class ItlProvider implements EasyShipProvider {
       shipment_length: String(Math.round(length)),
       shipment_width: String(Math.round(breadth)),
       shipment_height: String(Math.round(height)),
-      weight: String(weightGrams),
+      weight: String(shipmentWeightKg),
       shipping_charges: "0",
       giftwrap_charges: "0",
       transaction_charges: "0",
@@ -689,6 +690,27 @@ export class ItlProvider implements EasyShipProvider {
       payload,
       { orderType: "reverse" }
     )
+    // Reverse pickup is from the customer; the vendor warehouse receives the parcel.
+    const customerName = String(payload.pickup_customer_name || "Customer").trim() || "Customer"
+    const customerPhone = phone10(payload.pickup_phone)
+    shipment.name = customerName.slice(0, 80)
+    shipment.add = String(payload.pickup_address || "Address").slice(0, 120)
+    shipment.add2 = String(payload.pickup_address_2 || "").slice(0, 120)
+    shipment.pin = String(payload.pickup_pincode || "").replace(/\D/g, "")
+    shipment.city = String(payload.pickup_city || "")
+    shipment.state = String(payload.pickup_state || "")
+    shipment.phone = customerPhone
+    shipment.alt_phone = customerPhone
+    shipment.email = String(payload.pickup_email || "")
+    shipment.billing_name = customerName.slice(0, 80)
+    shipment.billing_add = String(payload.pickup_address || "Address").slice(0, 120)
+    shipment.billing_add2 = String(payload.pickup_address_2 || "").slice(0, 120)
+    shipment.billing_pin = String(payload.pickup_pincode || "").replace(/\D/g, "")
+    shipment.billing_city = String(payload.pickup_city || "")
+    shipment.billing_state = String(payload.pickup_state || "")
+    shipment.billing_phone = customerPhone
+    shipment.billing_email = String(payload.pickup_email || "")
+    shipment.return_address_id = String(pickupAddressId)
     // Reverse: payment prepaid only per ITL docs
     shipment.payment_mode = "Prepaid"
     shipment.cod_amount = "0"
@@ -756,7 +778,9 @@ export class ItlProvider implements EasyShipProvider {
       row?.shipment_status ||
       "unknown"
 
-    const activities = Array.isArray(row?.scan)
+    const activities = Array.isArray(row?.scan_details)
+      ? row.scan_details
+      : Array.isArray(row?.scan)
       ? row.scan
       : Array.isArray(row?.scans)
         ? row.scans
@@ -769,7 +793,7 @@ export class ItlProvider implements EasyShipProvider {
       status: current,
       ndr_reason: row?.ndr_reason || row?.reason || null,
       tracking_data: {
-        courier_name: row?.logistic_name || row?.courier_name || null,
+        courier_name: row?.logistic_name || row?.courier_name || row?.logistic || null,
         shipment_track: [
           {
             awb_code: awb,
@@ -804,6 +828,6 @@ export class ItlProvider implements EasyShipProvider {
   }
 
   trackingUrlForAwb(awb: string) {
-    return `https://www.ithinklogistics.com/track-order?awb=${encodeURIComponent(awb)}`
+    return `https://ithinklogistics.co.in/postship/tracking/${encodeURIComponent(awb)}`
   }
 }

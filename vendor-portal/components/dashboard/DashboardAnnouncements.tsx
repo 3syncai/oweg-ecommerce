@@ -5,20 +5,11 @@ import { Text, clx } from "@medusajs/ui"
 
 const ANNOUNCEMENTS = [
   {
-    id: "maintenance",
-    tone: "warning" as const,
-    icon: "⚙️",
-    title: "System Maintenance",
-    description: "Portal will be under maintenance on 25 May 2025 from 02:00 AM to 04:00 AM.",
-    date: "20 May 2025",
-  },
-  {
     id: "feature",
     tone: "info" as const,
     icon: "🔵",
     title: "New Feature Update",
     description: "We've improved the product listing flow for faster approvals.",
-    date: "15 May 2025",
   },
   {
     id: "reminder",
@@ -26,12 +17,10 @@ const ANNOUNCEMENTS = [
     icon: "🔴",
     title: "Important Reminder",
     description: "Please ensure your bank details are updated to avoid payout delays.",
-    date: "10 May 2025",
   },
 ]
 
 const toneClass: Record<(typeof ANNOUNCEMENTS)[number]["tone"], string> = {
-  warning: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
   info: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
   error: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
 }
@@ -78,9 +67,6 @@ const DashboardAnnouncements = ({ className }: DashboardAnnouncementsProps) => (
             </Text>
             <Text size="xsmall" className="mt-0.5 line-clamp-2 text-zinc-500 dark:text-ui-fg-subtle">
               {item.description}
-            </Text>
-            <Text size="xsmall" className="mt-1 text-zinc-400 dark:text-ui-fg-muted">
-              {item.date}
             </Text>
           </div>
         </div>

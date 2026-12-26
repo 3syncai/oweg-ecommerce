@@ -404,8 +404,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         } else if (String(request.status) === "picked_up" || request.picked_up_at) {
           easyReturnStatusLabel = "Product picked up — in transit to you"
         } else if (easyReturnBooked || String(request.status) === "pickup_initiated") {
+          const courierStatus = String(request.shiprocket_status || "").replace(/_/g, " ")
           easyReturnStatusLabel = request.shiprocket_awb
-            ? `Return pickup booked · AWB ${request.shiprocket_awb}`
+            ? `Return pickup booked · AWB ${request.shiprocket_awb}${courierStatus ? ` · ${courierStatus}` : ""}`
             : "Return pickup initiated"
         } else if (String(request.status) === "pending_approval") {
           easyReturnStatusLabel = "Awaiting admin approval"

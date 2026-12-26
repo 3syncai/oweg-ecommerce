@@ -11,6 +11,7 @@ import { enforceAdminAccess, enforceAdminTokenRefresh } from "../lib/admin-acces
 import { recordAdminActivity } from "../lib/admin-access/activity-middleware"
 import { scopeAdminLogin } from "../lib/admin-access/admin-auth"
 import { requireVendorBearerMiddleware } from "./vendor/_lib/require-vendor-bearer"
+import { httpMetricsMiddleware } from "../lib/metrics"
 
 /**
  * Cross-origin cookie middleware for Chrome/Safari.
@@ -227,9 +228,35 @@ async function logDraftOrderHardDelete(
 
 export default defineMiddlewares({
   routes: [
+    // Prometheus: request count / latency / status per route. Keep first so it
+    // times the whole chain (auth, CORS, throttling included).
+    {
+      matcher: /^\/(store|admin|auth|vendor|vendors|affiliate|custom)(\/|$)/,
+      middlewares: [httpMetricsMiddleware],
+    },
     {
       matcher: "/store/push-inbox",
       method: ["GET"],
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/notifications",
+      method: ["GET", "POST"],
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/notifications/unread-count",
+      method: ["GET"],
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/product-alerts",
+      method: ["GET", "POST", "DELETE"],
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/notification-preferences",
+      method: ["GET", "PUT"],
       middlewares: [authenticate("customer", ["session", "bearer"])],
     },
     {
@@ -283,6 +310,11 @@ export default defineMiddlewares({
     {
       matcher: "/store/return-requests",
       method: ["GET", "POST"],
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/products/:id/reviews",
+      methods: ["POST"],
       middlewares: [authenticate("customer", ["session", "bearer"])],
     },
     {

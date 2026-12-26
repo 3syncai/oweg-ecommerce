@@ -41,11 +41,11 @@ function buildLabels(workflow: VendorOrderWorkflow) {
   const defaultTrackingUrl =
     trackingNumber !== "PENDING"
       ? provider === "itl"
-        ? `https://www.ithinklogistics.com/track-order?awb=${encodeURIComponent(trackingNumber)}`
+        ? `https://ithinklogistics.co.in/postship/tracking/${encodeURIComponent(trackingNumber)}`
         : `https://shiprocket.co/tracking/${encodeURIComponent(trackingNumber)}`
       : "https://oweg.in"
 
-  const trackingUrl = String(workflow.tracking_url || defaultTrackingUrl).slice(0, 500)
+  const trackingUrl = String(provider === "itl" ? defaultTrackingUrl : workflow.tracking_url || defaultTrackingUrl).slice(0, 500)
 
   const labelUrl = String(workflow.label_url || trackingUrl).slice(0, 500)
 

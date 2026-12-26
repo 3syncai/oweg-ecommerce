@@ -7,6 +7,7 @@ import { acceptanceDeadline, isAcceptanceOverdue, reassignmentAcceptanceDeadline
 import { isVendorVisibleOrder } from "../lib/vendor-order-visibility"
 import { hasPasswordResetMailerConfig } from "../lib/password-reset/config"
 import { sendTransactionalEmail } from "../lib/password-reset/mailer"
+import { notifyVendorsOfNewOrder } from "../lib/notify-vendors-of-new-order"
 
 /** Mark overdue assignments and alert admin once; never reassign automatically. */
 export default async function markOverdueVendorAcceptance(container: any) {
@@ -48,6 +49,7 @@ export default async function markOverdueVendorAcceptance(container: any) {
           metadata: { ...metadata, vendor_acceptance_initialized: true },
         })
       })
+      await notifyVendorsOfNewOrder(orderId, container.resolve(Modules.ORDER))
     } catch (error: any) {
       logger.warn(`[vendor-acceptance-init] order=${orderId}: ${error?.message}`)
     }

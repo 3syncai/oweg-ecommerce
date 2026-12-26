@@ -45,7 +45,14 @@ export type VendorOrderWorkflow = {
   acceptance_timed_out_at?: string
   acceptance_alert_sent_at?: string
   acceptance_alert_unavailable_at?: string
+  new_order_email_sent_at?: string
   accepted_at?: string
+  /**
+   * Vendor-facing order number for this seller's slice of a cart.
+   * Multi-vendor carts get distinct ids (e.g. 1256-1, 1256-2); single-vendor
+   * carts keep the parent Medusa display_id.
+   */
+  vendor_display_id?: string | null
   vendor_name?: string | null
   store_name?: string | null
   vendor_email?: string | null
@@ -99,6 +106,8 @@ export type VendorOrderWorkflow = {
   /** Last tracked courier status snapshot from provider */
   easy_tracking_status?: string | null
   easy_tracking_checked_at?: string | null
+  tracking_events_awb?: string | null
+  tracking_events?: Array<{ date: string | null; status: string | null; location: string | null; activity: string | null }> | null
   /** When admin booked Easy Ship courier */
   admin_booked_at?: string | null
   /** Optional vendor-entered tracking / label links (Easy or Self) */
@@ -220,6 +229,10 @@ export function mergeVendorWorkflowMetadata(
   ) {
     delete cleanPatch.settlement_rates
   }
+  // Never overwrite an assigned vendor-facing order number.
+  if (previous.vendor_display_id && cleanPatch.vendor_display_id == null) {
+    delete cleanPatch.vendor_display_id
+  }
   workflows[vendorId] = {
     ...previous,
     ...cleanPatch,
@@ -232,6 +245,59 @@ export function mergeVendorWorkflowMetadata(
     ...base,
     vendor_order_workflows: workflows,
   }
+}
+
+/**
+ * Give each vendor on a cart a stable vendor-facing order number.
+ * Multi-vendor: `${parent}-1`, `${parent}-2`, … (sorted by vendor id).
+ * Single-vendor: the parent Medusa display_id.
+ */
+export function ensureVendorDisplayIds(
+  metadata: Record<string, unknown> | null | undefined,
+  vendorIds: string[],
+  parentDisplayId: string | number | null | undefined
+): { metadata: Record<string, unknown>; changed: boolean } {
+  const parent = String(parentDisplayId ?? "").trim()
+  const ids = [...new Set(vendorIds.map((id) => String(id || "").trim()).filter(Boolean))].sort()
+  let next = { ...(metadata || {}) }
+  let changed = false
+  const multi = ids.length > 1
+
+  for (let i = 0; i < ids.length; i++) {
+    const vendorId = ids[i]
+    const workflow = getVendorWorkflow(next, vendorId)
+    if (String(workflow.vendor_display_id || "").trim()) continue
+    const vendor_display_id = !parent
+      ? multi
+        ? `V${i + 1}`
+        : ""
+      : multi
+        ? `${parent}-${i + 1}`
+        : parent
+    if (!vendor_display_id) continue
+    next = mergeVendorWorkflowMetadata(next, vendorId, { vendor_display_id })
+    changed = true
+  }
+
+  return { metadata: next, changed }
+}
+
+/** Vendor portal / ledger number for this seller's slice. */
+export function resolveVendorDisplayId(
+  order: OrderLike,
+  vendorId: string,
+  workflow?: VendorOrderWorkflow | null
+): string {
+  const wf = workflow || getVendorWorkflow(order.metadata, vendorId)
+  const fromWorkflow = String(wf.vendor_display_id || "").trim()
+  if (fromWorkflow) return fromWorkflow
+  const parent = String(order.display_id ?? "").trim()
+  const vendorIds = Object.keys(getVendorWorkflows(order.metadata)).sort()
+  if (parent && vendorIds.length > 1) {
+    const index = vendorIds.indexOf(vendorId)
+    if (index >= 0) return `${parent}-${index + 1}`
+  }
+  return parent || String(order.id || "")
 }
 
 export function normalizeTrackingStatus(status: unknown) {
@@ -318,8 +384,29 @@ export function isPreDispatchTrackingStatus(status: string) {
   ].includes(status)
 }
 
-export function deriveFulfillmentStatus(order: OrderLike) {
+/**
+ * Fulfillment status for an order.
+ *
+ * When a vendor workflow is supplied, ONLY that vendor's `medusa_fulfillment_id`
+ * fulfillment is inspected, so a sibling vendor's delivered/shipped fulfillment
+ * can never leak into this vendor's status. Missing id / not found => "pending".
+ *
+ * Without a workflow, the legacy order-wide aggregate is returned.
+ */
+export function deriveFulfillmentStatus(order: OrderLike, workflow?: VendorOrderWorkflow | null) {
   const fulfillments = order.fulfillments || []
+
+  if (workflow) {
+    const fulfillmentId = String(workflow.medusa_fulfillment_id || "").trim()
+    if (!fulfillmentId) return "pending"
+    const own = fulfillments.find((f) => f?.id === fulfillmentId)
+    if (!own) return "pending"
+    if (own.delivered_at) return "delivered"
+    if (own.canceled_at) return "canceled"
+    if (own.shipped_at) return "shipped"
+    return "processing"
+  }
+
   if (!fulfillments.length) return "pending"
   if (fulfillments.some((f) => f?.delivered_at)) return "delivered"
   if (fulfillments.some((f) => f?.shipped_at && !f?.canceled_at)) return "shipped"
@@ -342,15 +429,23 @@ export function deriveVendorStage(order: OrderLike, workflow: VendorOrderWorkflo
   if (isOrderCancelled(order)) return "cancelled"
 
   const metadata = order.metadata || {}
-  // Medusa fulfillment "Mark as delivered" must win over stale Shiprocket "shipped"
-  if (deriveFulfillmentStatus(order) === "delivered") return "delivered"
   if (workflow.stage === "delivered") return "delivered"
+
+  // Scoped to THIS vendor's fulfillment only — sibling deliveries must not leak.
+  const fulfillmentStatus = deriveFulfillmentStatus(order, workflow)
+  // Medusa fulfillment "Mark as delivered" must win over stale Shiprocket "shipped"
+  if (fulfillmentStatus === "delivered") return "delivered"
+
+  // Root shiprocket_status is shared across the order; with multiple vendor
+  // workflows it may belong to a sibling, so never fall back to it.
+  const hasMultipleVendorWorkflows = Object.keys(getVendorWorkflows(metadata)).length > 1
+  const rootShiprocketStatus = hasMultipleVendorWorkflows ? null : metadata.shiprocket_status
 
   const status = normalizeTrackingStatus(
     workflow.shiprocket_status ||
-      metadata.shiprocket_status ||
+      rootShiprocketStatus ||
       workflow.stage ||
-      deriveFulfillmentStatus(order)
+      fulfillmentStatus
   )
 
   if (status === "delivered") return "delivered"
@@ -486,6 +581,13 @@ export function pickVendorItems(order: OrderLike, vendorProductIds: string[]) {
     const productId = item.product_id || item.variant?.product_id
     return productId && ids.has(productId)
   })
+}
+
+/** Sum line totals for items belonging to this vendor (unit price × quantity). */
+export function sumVendorLineTotal(order: OrderLike, vendorProductIds: string[]): number {
+  return pickVendorItems(order, vendorProductIds).reduce((sum, item) => {
+    return sum + getItemUnitPrice(item) * getItemUnits(item)
+  }, 0)
 }
 
 export type VendorOrderSettlementRates = {
@@ -705,6 +807,37 @@ export async function enrichOrdersWithProductGstMetadata(
   }
 }
 
+/**
+ * Mirror of vendor-earnings.ts resolveCustomerShippingTotal: shipping is charged
+ * once per cart, so with multiple vendor workflows only the lexicographically
+ * first (sorted) workflow vendor receives it; every other vendor gets 0.
+ */
+function resolveVendorCustomerShipping(
+  metadata: Record<string, unknown> | null | undefined,
+  vendorId: string,
+  cartItemsTotal: number
+): number {
+  const chargedShipping = orderCustomerShipping(metadata, cartItemsTotal)
+  if (chargedShipping <= 0) return 0
+  const workflowVendors = Object.keys(getVendorWorkflows(metadata)).sort()
+  if (workflowVendors.length > 1 && workflowVendors[0] !== vendorId) return 0
+  return chargedShipping
+}
+
+/** Copy of order metadata whose vendor_order_workflows holds ONLY this vendor's entry. */
+function scrubMetadataForVendor(
+  metadata: Record<string, unknown> | null | undefined,
+  vendorId: string,
+  workflow: VendorOrderWorkflow
+): Record<string, unknown> | null | undefined {
+  if (!metadata) return metadata
+  const hasOwnEntry = Object.prototype.hasOwnProperty.call(getVendorWorkflows(metadata), vendorId)
+  return {
+    ...metadata,
+    vendor_order_workflows: hasOwnEntry ? { [vendorId]: workflow } : {},
+  }
+}
+
 export function formatVendorOrder(
   order: OrderLike,
   vendorId: string,
@@ -745,7 +878,11 @@ export function formatVendorOrder(
             ? Math.max(0, Number(workflow.easy_courier_rate) || 0)
             : 0,
         return_fee: Math.max(0, Number(workflow.return_courier_rate) || 0),
-        customer_shipping_total: orderCustomerShipping(order.metadata, cartItemsTotal),
+        customer_shipping_total: resolveVendorCustomerShipping(
+          order.metadata,
+          vendorId,
+          cartItemsTotal
+        ),
       })
     : null
   const cancellation = readCancellationInfo(order as any)
@@ -764,12 +901,20 @@ export function formatVendorOrder(
           workflow.easy_tracking_status || workflow.shiprocket_status
         )
 
+  const vendorDisplayId = resolveVendorDisplayId(order, vendorId, workflow)
+  const parentDisplayId = String(order.display_id ?? "").trim() || null
+
   const formatted: Record<string, any> = {
     ...order,
+    // Vendor portal shows this seller's slice id, not the shared cart id.
+    display_id: vendorDisplayId,
+    parent_display_id: parentDisplayId,
+    vendor_display_id: vendorDisplayId,
     items: vendorItems,
     product_names: vendorItems.map((item) => item.title).filter(Boolean),
     total: total || (order.summary as any)?.current_order_total || 0,
-    fulfillment_status: deriveFulfillmentStatus(order),
+    fulfillment_status: deriveFulfillmentStatus(order, workflow),
+    metadata: scrubMetadataForVendor(order.metadata, vendorId, workflow),
     vendor_stage: stage,
     acceptance_deadline_at: workflow.acceptance_deadline_at || null,
     acceptance_timed_out_at: workflow.acceptance_timed_out_at || null,
@@ -924,9 +1069,91 @@ export async function updateVendorOrderWorkflow(
   } catch {
     latestMetadata = order.metadata
   }
-  const metadata = mergeVendorWorkflowMetadata(latestMetadata, vendorId, patch)
+  const metadata = withCustomerShipmentMirror(
+    mergeVendorWorkflowMetadata(latestMetadata, vendorId, patch)
+  )
   await orderModuleService.updateOrders(order.id, { metadata })
   return metadata
+}
+
+const CUSTOMER_STATUS_RANK: Record<string, number> = {
+  cancelled: 0,
+  not_shipped: 1,
+  created: 2,
+  awb_assigned: 3,
+  label_generated: 4,
+  manifested: 5,
+  ready_to_ship: 6,
+  pickup_scheduled: 7,
+  pickup_initiated: 8,
+  picked_up: 9,
+  shipped: 10,
+  in_transit: 11,
+  ndr: 12,
+  out_for_delivery: 13,
+  rto_initiated: 14,
+  rto_in_transit: 15,
+  rto_delivered: 16,
+  delivered: 20,
+  cash_collected: 21,
+}
+
+function customerStatusRank(status: string) {
+  return CUSTOMER_STATUS_RANK[status] ?? 2
+}
+
+/** Customer, vendor, and admin all read one courier status from the vendor slices. */
+export function customerFacingShipment(metadata?: Record<string, unknown> | null) {
+  const workflows = Object.values(getVendorWorkflows(metadata)).filter(
+    (workflow) => workflow?.shipping_method === "easy" || workflow?.shipping_method === "self"
+  )
+  const slices = workflows
+    .map((workflow) => ({
+      status: normalizeTrackingStatus(workflow.shiprocket_status || ""),
+      awb: String(workflow.shiprocket_awb || workflow.tracking_number || workflow.self_awb || "").trim(),
+      deliveredAt:
+        typeof workflow.shiprocket_delivered_at === "string" ? workflow.shiprocket_delivered_at : "",
+    }))
+    .filter((slice) => slice.status || slice.awb)
+
+  if (!slices.length) return null
+
+  const active = slices.filter((slice) => slice.status !== "cancelled")
+  const pool = active.length ? active : slices
+  const allDelivered = pool.every(
+    (slice) => slice.status === "delivered" || slice.status === "cash_collected"
+  )
+  const chosen = pool.reduce((best, slice) =>
+    customerStatusRank(slice.status || "created") < customerStatusRank(best.status || "created")
+      ? slice
+      : best
+  )
+  const awbs = [...new Set(pool.map((slice) => slice.awb).filter(Boolean))]
+  const deliveredAt = pool
+    .map((slice) => slice.deliveredAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1)
+
+  return {
+    status: allDelivered ? "delivered" : chosen.status || "created",
+    awb: awbs.length === 1 ? awbs[0] : "",
+    delivered_at: allDelivered ? deliveredAt || null : null,
+  }
+}
+
+export function withCustomerShipmentMirror(
+  metadata: Record<string, unknown> | null | undefined
+) {
+  const base = { ...(metadata || {}) }
+  const snapshot = customerFacingShipment(base)
+  if (!snapshot?.status) return base
+  return {
+    ...base,
+    shiprocket_status: snapshot.status,
+    ...(snapshot.awb ? { shiprocket_awb: snapshot.awb } : {}),
+    ...(snapshot.delivered_at ? { shiprocket_delivered_at: snapshot.delivered_at } : {}),
+  }
 }
 
 export function buildShiprocketForwardPayload(
@@ -1078,12 +1305,22 @@ export function extractTrackingEvents(payload: any) {
 
   if (!Array.isArray(activities)) return []
 
-  return activities.slice(0, 12).map((activity: any) => ({
-    date: activity?.date || activity?.datetime || activity?.created_at || null,
-    status: activity?.status || activity?.activity || activity?.current_status || null,
-    location: activity?.location || activity?.city || null,
-    activity: activity?.activity || activity?.status || null,
-  }))
+  const clean = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null
+
+  return activities.map((activity: any) => ({
+    date: clean(activity?.date || activity?.datetime || activity?.created_at || activity?.status_date_time, 80),
+    status: clean(activity?.status || activity?.activity || activity?.current_status, 180),
+    location: (() => {
+      const location = clean(activity?.location || activity?.city || activity?.status_location || activity?.scan_location, 180)
+      return location && !/^(na|n\/a|null|unknown)$/i.test(location) ? location : null
+    })(),
+    activity: clean(activity?.activity || activity?.status_remark || activity?.remark || activity?.status, 500),
+  })).filter((event) => event.status || event.location || event.activity)
+    .map((event, index) => ({ event, index, time: event.date ? Date.parse(event.date.replace(" ", "T")) : NaN }))
+    .sort((a, b) => Number.isNaN(a.time) ? (Number.isNaN(b.time) ? a.index - b.index : 1)
+      : Number.isNaN(b.time) ? -1 : b.time - a.time || a.index - b.index)
+    .slice(0, 100).map(({ event }) => event)
 }
 
 export function summarizeTrackingPayload(input: {

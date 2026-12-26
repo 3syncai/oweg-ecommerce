@@ -87,7 +87,7 @@ const config = [
   },
   // Node CommonJS utilities are linted, but are outside the application tsconfig.
   {
-    files: ["scripts/**/*.cjs"],
+    files: ["scripts/**/*.cjs", "monitoring/**/*.cjs"],
     languageOptions: {
       sourceType: "commonjs",
       parserOptions: { project: false },

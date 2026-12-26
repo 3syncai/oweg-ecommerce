@@ -14,6 +14,7 @@ import {
 import { readCancellationInfo } from "../../../../../lib/order-cancel/metadata"
 import { getSharedDbPool } from "../../../../../lib/db-pool"
 import { isAcceptanceOverdue, withRecoveredAcceptanceDeadline } from "../../../../../lib/vendor-acceptance-deadline"
+import { syncOrderShipmentsIfStale } from "../../../../../lib/vendor-return-tracking-sync"
 
 /**
  * GET /admin/orders/:id/vendor-acceptance
@@ -50,9 +51,42 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       filters: { id: orderId },
     })
 
-    const order = data?.[0]
+    let order = data?.[0]
     if (!order) {
       return res.status(404).json({ message: "Order not found" })
+    }
+
+    try {
+      await syncOrderShipmentsIfStale({
+        container: req.scope,
+        orderId,
+        maxAgeMs: 90_000,
+      })
+      const refreshed = await query.graph({
+        entity: "order",
+        fields: [
+          "id",
+          "display_id",
+          "metadata",
+          "status",
+          "created_at",
+          "items.id",
+          "items.title",
+          "items.quantity",
+          "items.product_id",
+          "items.variant.product_id",
+          "items.variant_sku",
+          "items.variant_title",
+          "fulfillments.id",
+          "fulfillments.shipped_at",
+          "fulfillments.delivered_at",
+          "fulfillments.canceled_at",
+        ],
+        filters: { id: orderId },
+      })
+      order = refreshed.data?.[0] || order
+    } catch (syncError: any) {
+      console.warn("[admin vendor-acceptance] tracking refresh skipped:", syncError?.message)
     }
 
     const items = Array.isArray(order.items) ? order.items : []

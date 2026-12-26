@@ -7,7 +7,7 @@ const { gzipSync } = require("node:zlib")
 process.env.NODE_ENV = "production"
 // Static-only compilation loads medusa-config but never starts authentication
 // or connects to the database. Do not require copying backend secrets to Vercel.
-const PRODUCTION_API = "https://api.oweg.itshover.com"
+const PRODUCTION_API = "https://api.oweg.in"
 function isProxyBackend(url) {
   const value = String(url || "").trim().replace(/\/$/, "")
   if (!value || value === "/api") return true

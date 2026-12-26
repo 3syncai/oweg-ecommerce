@@ -1,4 +1,5 @@
 import type { OrderDetail, ReturnRequest, TrackerStep, TrackerStepKey } from "@/lib/order-types";
+import { getShiprocketStatus } from "@/lib/order-utils";
 
 export function getDeliveryDate(order?: OrderDetail | null): Date | null {
   if (!order) return null;
@@ -107,8 +108,7 @@ export function canCancelOrder(
 }
 
 export function getShiprocketStatusFromOrder(order?: OrderDetail | null): string {
-  const meta = (order?.metadata || {}) as Record<string, unknown>;
-  return typeof meta.shiprocket_status === "string" ? meta.shiprocket_status.toLowerCase() : "";
+  return getShiprocketStatus(order);
 }
 
 export function isPaymentConfirmed(order?: OrderDetail | null): boolean {

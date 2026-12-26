@@ -2,6 +2,7 @@ import { getSharedDbPool } from "./db-pool"
 import {
   getPaymentType,
   getVendorWorkflows,
+  resolveVendorDisplayId,
   type VendorOrderWorkflow,
 } from "./vendor-order-workflow"
 
@@ -63,6 +64,7 @@ export async function listPacketBookingQueue(opts?: {
       SELECT id, display_id, metadata, currency_code, created_at
       FROM "order"
       WHERE deleted_at IS NULL
+        AND status <> 'canceled'
         AND metadata ? 'vendor_order_workflows'
         AND metadata::text ~* '"shipping_method"[[:space:]]*:[[:space:]]*"easy"'
       ORDER BY updated_at DESC NULLS LAST
@@ -113,7 +115,11 @@ export async function listPacketBookingQueue(opts?: {
 
       items.push({
         order_id: row.id,
-        order_display_id: row.display_id ?? null,
+        order_display_id: resolveVendorDisplayId(
+          { id: row.id, display_id: row.display_id, metadata: row.metadata },
+          vendorId,
+          workflow
+        ),
         vendor_id: vendorId,
         vendor_name: workflow.vendor_name || null,
         store_name: workflow.store_name || null,

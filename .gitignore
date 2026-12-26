@@ -116,3 +116,12 @@ public/swe-worker*
 **/.env.web-push
 .env.meilisearch.*
 !.env.meilisearch.example
+
+# Monitoring stack secrets / runtime data
+monitoring/.env
+monitoring/alertmanager/alertmanager.yml
+monitoring/prometheus/secrets/*
+!monitoring/prometheus/secrets/.gitkeep
+monitoring/textfile/*.prom
+monitoring/whatsapp-alerts/.env
+monitoring/whatsapp-alerts/oncall.json

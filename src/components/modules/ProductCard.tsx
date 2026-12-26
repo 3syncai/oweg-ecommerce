@@ -4,11 +4,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { Heart, ImageOff, Star } from "lucide-react";
+import { ProductLink } from "./ProductLink";
+import { ImageOff, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthProvider";
-import { useAddToWishlistWithNotification } from "@/hooks/useWishlistMutations";
+import { WishlistHeartButton } from "@/components/ui/WishlistHeartButton";
 import { ProductCardQuickActions } from "@/components/modules/ProductCardQuickActions";
 import styles from "./ProductCard.module.css";
 
@@ -63,7 +63,6 @@ export function ProductCard({
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [prefetched, setPrefetched] = useState(false);
   const { customer } = useAuth();
-  const { addToWishlist, isLoading: isAddingToWishlist } = useAddToWishlistWithNotification(name);
   const router = useRouter();
 
   const isOutOfStock = typeof inventory_quantity !== "number" || inventory_quantity <= 0;
@@ -81,11 +80,6 @@ export function ProductCard({
     return list.map((itemId) => String(itemId)).includes(String(id));
   })();
 
-  const handleWishlist = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    await addToWishlist(id);
-  };
 
   const prefetchRoute = () => {
     if (prefetched) return;
@@ -98,7 +92,7 @@ export function ProductCard({
   return (
     <article className={styles.card} onMouseEnter={prefetchRoute} onFocus={prefetchRoute} onTouchStart={prefetchRoute}>
       <div className={styles.media}>
-        <Link href={productHref} prefetch={prefetch} className={styles.imageFrame} aria-label={name}>
+        <ProductLink href={productHref} prefetch={prefetch} className={styles.imageFrame} aria-label={name}>
           {showImageFallback && failedImage === image ? (
             <div className={styles.imageFallback} role="img" aria-label={`${name}: image unavailable`}>
               <ImageOff size={28} aria-hidden />
@@ -108,10 +102,8 @@ export function ProductCard({
             <Image src={image} alt={name} fill className={`${styles.image} ${isOutOfStock ? styles.unavailable : ""}`} sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 20vw" onError={showImageFallback ? () => setFailedImage(image) : undefined} />
           )}
           {isOutOfStock && <span className={styles.stockBadge}>Out of stock</span>}
-        </Link>
-        <button type="button" onClick={handleWishlist} disabled={isAddingToWishlist} aria-label={isWishlisted ? `${name} is in your wishlist` : `Add ${name} to wishlist`} aria-pressed={isWishlisted} className={styles.wishlist}>
-          <Heart size={20} fill={isWishlisted ? "currentColor" : "none"} aria-hidden />
-        </button>
+        </ProductLink>
+        <WishlistHeartButton productId={id} name={name} size={20} saved={isWishlisted} className={styles.wishlist} />
       </div>
       <div className={styles.body}>
         <div className={styles.rating}>
@@ -119,7 +111,7 @@ export function ProductCard({
           {hasRating ? <span>{rating.toFixed(1)} <span className={styles.reviewCount}>({new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(reviewCount)})</span></span> : <span className={styles.reviewCount}>No reviews yet</span>}
           {limitedDeal && <span className={styles.limited}>Limited</span>}
         </div>
-        <Link href={productHref} prefetch={prefetch} className={styles.title}>{name}</Link>
+        <ProductLink href={productHref} prefetch={prefetch} className={styles.title}>{name}</ProductLink>
         <div className={styles.pricing}>
           <div className={styles.amounts}>
             <span className={styles.price}>{inr.format(price)}</span>

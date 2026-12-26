@@ -1,0 +1,74 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  external_labels:
+    env: production
+    host: oweg-vps
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Host metrics + PM2 process metrics (textfile collector).
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+
+  - job_name: redis
+    static_configs:
+      - targets: ["127.0.0.1:9121"]
+
+  # Medusa API: request rate / status codes / latency / outbound calls /
+  # Node runtime. Needs METRICS_TOKEN set on the Medusa process and the same
+  # value saved in prometheus/secrets/metrics_token (see README).
+  - job_name: medusa-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ["127.0.0.1:9000"]
+        labels: { service: medusa-api }
+
+  # Uptime / HTTP status / latency / TLS expiry probes, run from this VPS.
+  # NOTE: if the whole VPS goes down these (and alerts) go down too. Add an
+  # external uptime monitor (UptimeRobot / Better Stack) for that case.
+  - job_name: blackbox
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - https://api.oweg.itshover.com/health
+        labels: { service: medusa-api }
+      # Verify these URLs match your real production hostnames.
+      - targets:
+          - https://oweg.in
+        labels: { service: storefront }
+      - targets:
+          - https://oweg-vendor-portal.vercel.app
+        labels: { service: vendor-portal }
+      - targets:
+          - http://127.0.0.1:4720/health
+        labels: { service: meilisearch }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # --- Optional: RDS Postgres (start compose with --profile rds) -----------
+  # - job_name: postgres
+  #   static_configs:
+  #     - targets: ["127.0.0.1:9187"]

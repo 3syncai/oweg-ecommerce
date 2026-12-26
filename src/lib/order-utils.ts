@@ -1,4 +1,4 @@
-import type { OrderAddress, OrderDetail } from "@/lib/order-types";
+import type { OrderAddress, OrderDetail, OrderItem } from "@/lib/order-types";
 
 export function sanitizeTextInput(value: string, maxLength: number) {
   const withoutControlChars = [...value]
@@ -107,15 +107,56 @@ export function getShiprocketAwb(order?: OrderDetail | null): string | null {
   return typeof awb === "string" && awb ? awb : null;
 }
 
-export function getShiprocketStatus(order?: OrderDetail | null): string {
+const CUSTOMER_STATUS_RANK: Record<string, number> = {
+  cancelled: 0,
+  not_shipped: 1,
+  created: 2,
+  awb_assigned: 3,
+  label_generated: 4,
+  manifested: 5,
+  ready_to_ship: 6,
+  pickup_scheduled: 7,
+  pickup_initiated: 8,
+  picked_up: 9,
+  shipped: 10,
+  in_transit: 11,
+  ndr: 12,
+  out_for_delivery: 13,
+  rto_initiated: 14,
+  rto_in_transit: 15,
+  rto_delivered: 16,
+  delivered: 20,
+  cash_collected: 21,
+};
+
+function vendorWorkflowStatuses(meta: Record<string, unknown>): string[] {
+  const raw = meta.vendor_order_workflows;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  return Object.values(raw as Record<string, Record<string, unknown>>)
+    .map((workflow) =>
+      typeof workflow?.shiprocket_status === "string"
+        ? workflow.shiprocket_status.toLowerCase()
+        : ""
+    )
+    .filter(Boolean);
+}
+
+export function getShiprocketStatus(
+  order?: { metadata?: Record<string, unknown> | null } | null
+): string {
   const meta = (order?.metadata || {}) as Record<string, unknown>;
-  if (typeof meta.shiprocket_status === "string") {
-    return meta.shiprocket_status.toLowerCase();
+  const workflowStatuses = vendorWorkflowStatuses(meta);
+  if (workflowStatuses.length) {
+    const active = workflowStatuses.filter((status) => status !== "cancelled");
+    const pool = active.length ? active : workflowStatuses;
+    if (pool.every((status) => status === "delivered" || status === "cash_collected")) {
+      return "delivered";
+    }
+    return pool.reduce((best, status) =>
+      (CUSTOMER_STATUS_RANK[status] ?? 2) < (CUSTOMER_STATUS_RANK[best] ?? 2) ? status : best
+    );
   }
-  const wf = firstVendorWorkflow(meta);
-  return typeof wf?.shiprocket_status === "string"
-    ? String(wf.shiprocket_status).toLowerCase()
-    : "";
+  return typeof meta.shiprocket_status === "string" ? meta.shiprocket_status.toLowerCase() : "";
 }
 
 /** Delivery partner label for Easy Ship (ITL / Shiprocket). */
@@ -142,6 +183,20 @@ export function buildOrderHref(orderId: string, displayId?: number | null) {
   const base = `/account/orders/${encodeURIComponent(orderId)}`;
   if (displayId != null) return `${base}?orderNo=${displayId}`;
   return base;
+}
+
+export function buildOrderItemProductHref(item?: OrderItem): string | null {
+  const productId = item?.product_id?.trim();
+  const handle = item?.product_handle?.trim();
+  const id = productId && /^prod_[a-z0-9_-]+$/i.test(productId) ? productId : null;
+  const key = id ?? (handle && /^[\p{L}\p{N}_-]+[\p{L}\p{N}_&. -]*$/u.test(handle) ? handle : null);
+  if (!key) return null;
+  return `/productDetail/${encodeURIComponent(key)}`;
+}
+
+export function buildOrderItemReviewHref(item?: OrderItem): string | null {
+  const href = buildOrderItemProductHref(item);
+  return href ? `${href}?tab=reviews#write-review` : null;
 }
 
 export function buildTrackHref(orderId: string, displayId?: number | null) {

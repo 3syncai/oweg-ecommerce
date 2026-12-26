@@ -7,6 +7,7 @@ import {
   applySpecialPricesToProduct,
   fetchProductsByCollectionId,
   fetchProductsByTag,
+  fetchBoundedCatalog,
   fetchProductsByType,
   toUiProduct,
   isMedusaProductInStock,
@@ -15,6 +16,9 @@ import {
 } from "@/lib/medusa"
 import { getPriceListPrices } from "@/lib/price-lists"
 import { groupCatalogProductCards } from "@/lib/catalog-product-group"
+import { buildCategoryProductsPage } from "@/lib/category-listing"
+import { parseCategoryBrands, parseCategoryPrice } from "@/lib/category-filters"
+import { parseProductSort } from "@/lib/product-sort"
 import {
   MEDUSA_LIST_MAX_LIMIT,
   overfetchLimit,
@@ -49,6 +53,10 @@ function buildCacheKey(searchParams: URLSearchParams) {
       normalized.set(key, value)
     }
   })
+  if (searchParams.has("sort")) {
+    normalized.set("sort", parseProductSort(searchParams.get("sort")))
+    parseCategoryBrands(searchParams.getAll("brand")).forEach(brand => normalized.append("brand", brand))
+  }
   return normalized.toString()
 }
 
@@ -104,6 +112,21 @@ export async function GET(req: NextRequest) {
     const includeSubcategories = searchParams.get("includeSubcategories") === "1"
     const debugRaw =
       process.env.NODE_ENV !== "production" && searchParams.get("debug") === "1"
+    if (categoryId && searchParams.has("sort") && !debugRaw && !type && !tag && !collection && !collectionId) {
+      const page = await buildCategoryProductsPage({
+        categoryId,
+        includeSubcategories,
+        limit: Math.floor(normalizedLimit),
+        offset: normalizedOffset,
+        priceMin: parseCategoryPrice(priceMinParam),
+        priceMax: parseCategoryPrice(priceMaxParam),
+        dealsOnly,
+        sort: parseProductSort(searchParams.get("sort")),
+        brands: parseCategoryBrands(searchParams.getAll("brand")),
+      })
+      setCachedList(cacheKey, page)
+      return NextResponse.json(page, { headers: { "x-cache": "miss", "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } })
+    }
     if (!category && !categoryId && !collection && !collectionId && !tag && !type) {
       return NextResponse.json({
         products: [],
@@ -132,14 +155,29 @@ export async function GET(req: NextRequest) {
         }
       }
     } else if (tag) {
-      listResult = await fetchProductsByTag(tag, fetchLimit, normalizedOffset)
+      if (tag === "Specials" && !debugRaw) {
+        const catalog = await fetchBoundedCatalog(
+          (limit, offset) => fetchProductsByTag(tag, limit, offset),
+          { offset: normalizedOffset, fallbackLimit: fetchLimit },
+        )
+        listResult = catalog
+        catalogListComplete = catalog.complete
+      } else {
+        listResult = await fetchProductsByTag(tag, fetchLimit, normalizedOffset)
+      }
       if (!listResult.products.length) {
         const cat = await findCategoryByTitleOrHandle(tag)
         if (cat?.id) {
           try {
-            listResult = await fetchProductsByCategoryId(cat.id, fetchLimit, {
-              offset: normalizedOffset,
-            })
+            if (catalogListComplete) {
+              const catalog = await fetchCatalogCategoryProducts(cat.id, {
+                offset: normalizedOffset, fallbackLimit: fetchLimit,
+              })
+              listResult = catalog
+              catalogListComplete = catalog.complete
+            } else {
+              listResult = await fetchProductsByCategoryId(cat.id, fetchLimit, { offset: normalizedOffset })
+            }
           } catch (err) {
             console.warn("fallback fetchProductsByCategoryId failed (tag)", err)
           }

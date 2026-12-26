@@ -414,18 +414,204 @@ export const catalogIcons: { handle: string; title: string; kind: CatalogIconKin
     "title": "Sassiest Health Care",
     "kind": "subcategory",
     "src": "/icons/catalog/subcategory-health-care-sassiest-health-care.svg"
+  },
+  {
+    "handle": "home-appliances-home-utilities",
+    "title": "Home Utilities",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-home-appliances-home-utilities.svg"
+  },
+  {
+    "handle": "home-appliances-key-chains",
+    "title": "Key Chains",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-home-appliances-key-chains.svg"
+  },
+  {
+    "handle": "home-appliances-home-decor",
+    "title": "Home Decor",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-home-appliances-home-decor.svg"
+  },
+  {
+    "handle": "computer-mobile-accessories-accessories-peripherals",
+    "title": "Accessories & Peripherals",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-computer-mobile-accessories-accessories-peripherals.svg"
+  },
+  {
+    "handle": "computer-mobile-accessories-mobile-holder",
+    "title": "Mobile Holder",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-computer-mobile-accessories-mobile-holder.svg"
+  },
+  {
+    "handle": "health-care-lap-counters",
+    "title": "Lap Counters",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-health-care-lap-counters.svg"
+  },
+  {
+    "handle": "health-care-sleep-snoring",
+    "title": "Sleep & Snoring",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-health-care-sleep-snoring.svg"
+  },
+  {
+    "handle": "hardware-screw-driver",
+    "title": "Screw Driver",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-hardware-screw-driver.svg"
+  },
+  {
+    "handle": "beauty-personal-care-massage-tools",
+    "title": "Massage Tools",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-beauty-personal-care-massage-tools.svg"
+  },
+  {
+    "handle": "toys-games-puzzles",
+    "title": "Puzzles",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-puzzles.svg"
+  },
+  {
+    "handle": "bags-laundry-bags",
+    "title": "Laundry Bags",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-bags-laundry-bags.svg"
+  },
+  {
+    "handle": "stationery-pen-pencil-sets",
+    "title": "Pen & Pencil Sets",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-stationery-pen-pencil-sets.svg"
+  },
+  {
+    "handle": "earrings",
+    "title": "Earrings",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-earrings.svg"
+  },
+  {
+    "handle": "necklace",
+    "title": "Necklace",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-necklace.svg"
+  },
+  {
+    "handle": "coffee-cups-&-mugs",
+    "title": "Coffee Cups & Mugs",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-coffee-cups-and-mugs.svg"
+  },
+  {
+    "handle": "toys-games-toy-vehicles",
+    "title": "Toy Vehicles",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-toy-vehicles.svg"
+  },
+  {
+    "handle": "stationery-pencil-cases",
+    "title": "Pencil Cases",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-stationery-pencil-cases.svg"
+  },
+  {
+    "handle": "beauty-personal-care-perfumes",
+    "title": "Perfumes",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-beauty-personal-care-perfumes.svg"
+  },
+  {
+    "handle": "toys-games-pet-toys",
+    "title": "Pet Toys",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-pet-toys.svg"
+  },
+  {
+    "handle": "stationery-notebooks-writing-pads-diaries",
+    "title": "Notebooks, Writing Pads & Diaries",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-stationery-notebooks-writing-pads-diaries.svg"
+  },
+  {
+    "handle": "beauty-personal-care-foot-care",
+    "title": "Foot Care",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-beauty-personal-care-foot-care.svg"
+  },
+  {
+    "handle": "jewellary-boxes-organisers",
+    "title": "Boxes & Organisers",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-jewellary-boxes-organisers.svg"
+  },
+  {
+    "handle": "toys-games-squirting-gag-toys",
+    "title": "Squirting Gag Toys",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-squirting-gag-toys.svg"
+  },
+  {
+    "handle": "stationery-tape",
+    "title": "Tape",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-stationery-tape.svg"
+  },
+  {
+    "handle": "toys-games-phones-mobile-phones",
+    "title": "Phones & Mobile Phones",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-phones-mobile-phones.svg"
+  },
+  {
+    "handle": "toys-games-model-kits",
+    "title": "Model Kits",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-model-kits.svg"
+  },
+  {
+    "handle": "toys-games-flash-cards",
+    "title": "Flash Cards",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-flash-cards.svg"
+  },
+  {
+    "handle": "toys-games-sound-toys",
+    "title": "Sound Toys",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-sound-toys.svg"
+  },
+  {
+    "handle": "toys-games-arts-crafts",
+    "title": "Arts & Crafts",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-arts-crafts.svg"
+  },
+  {
+    "handle": "toys-games-games",
+    "title": "Games",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-games.svg"
+  },
+  {
+    "handle": "toys-games-pool-toys",
+    "title": "Pool Toys",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-toys-games-pool-toys.svg"
   }
 ]
 
-function key(value: string = "") {
+export function catalogIconKey(value: string = "") {
   try { value = decodeURIComponent(value) } catch { /* Keep literal malformed handles for fallback. */ }
   return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
 }
 const lookups = { category: new Map<string, string>(), subcategory: new Map<string, string>() }
 for (const icon of catalogIcons) {
-  lookups[icon.kind].set(key(icon.handle), icon.src)
-  lookups[icon.kind].set(key(icon.title), icon.src)
+  lookups[icon.kind].set(catalogIconKey(icon.handle), icon.src)
+  lookups[icon.kind].set(catalogIconKey(icon.title), icon.src)
 }
 export function catalogIconSrc(kind: CatalogIconKind, handle?: string, title?: string) {
-  return lookups[kind].get(key(handle)) || lookups[kind].get(key(title))
+  return lookups[kind].get(catalogIconKey(handle)) || lookups[kind].get(catalogIconKey(title))
 }

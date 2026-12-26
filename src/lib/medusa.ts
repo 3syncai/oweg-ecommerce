@@ -1,5 +1,6 @@
 // Removed OpenCart MySQL dependency - now using Medusa prices only
 
+import { featuredProductsPageSize, isFeaturedProductsCursor, parseFeaturedProducts } from "../../my-medusa-store/src/shared/featured-products";
 import { getPriceListPrices } from "./price-lists";
 import { mergeCatalogProductDetails } from "./catalog-product-group";
 import { isVariantPurchasable } from "./stock-availability";
@@ -100,6 +101,7 @@ export type DetailedProduct = {
   }>;
   variants: Array<{
     id: string;
+    seller_variant_ids?: string[];
     title?: string;
     inventory_quantity?: number;
     manage_inventory?: boolean;
@@ -328,6 +330,13 @@ function api(path: string, init?: RequestInit & { revalidate?: number }) {
   });
 }
 
+export async function fetchMobileShopMenu(): Promise<unknown> {
+  const response = await api("/store/mobile-shop-menu", { revalidate: 60 });
+  if (!response.ok) throw new Error("Shopping menu unavailable");
+  const { items } = await response.json();
+  return items;
+}
+
 export async function fetchCategories(options?: {
   revalidate?: number;
 }): Promise<MedusaCategory[]> {
@@ -425,6 +434,7 @@ export type MegaMenuBanner = {
   alt_text?: string;
   open_in_new_tab?: boolean;
   priority?: number;
+  updated_at?: string;
 };
 
 export async function fetchMegaMenuBanners(
@@ -615,6 +625,22 @@ export async function fetchDiscoveryProducts(offset: number, limit: number) {
   }
 }
 
+/** Read the homepage selection using the same storefront credentials as the catalog. */
+export async function fetchFeaturedProductsConfig(cursor: string) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  const res = await api(`/store/featured-products${query}`, { signal: AbortSignal.timeout(3000) });
+  if (res.status === 409) return null;
+  if (!res.ok) throw new Error(`Featured products config unavailable (${res.status})`);
+  const data = await res.json();
+  const config = parseFeaturedProducts(data);
+  const nextCursor: unknown = data?.next_cursor ?? null;
+  if (!config || config.product_ids.length > featuredProductsPageSize ||
+      !(nextCursor === null || (typeof nextCursor === "string" && isFeaturedProductsCursor(nextCursor)))) {
+    throw new Error("Invalid featured products page");
+  }
+  return { ...config, nextCursor };
+}
+
 /** Bounded public product lookup for merchandising stock checks. */
 export async function fetchProductsByIds(ids: string[]): Promise<MedusaProduct[]> {
   const unique = Array.from(new Set(ids.filter(Boolean))).slice(0, 60);
@@ -766,23 +792,33 @@ export async function fetchProductsByCategoryId(
   throw lastError ?? new Error("Failed products");
 }
 
-/** Read a bounded category in full so vendor duplicates cannot reappear on another page. */
+/** Read a bounded listing in full so vendor duplicates cannot reappear on another page. */
 export async function fetchCatalogCategoryProducts(
   categoryId: string,
   options: { includeSubcategories?: boolean; offset: number; fallbackLimit: number },
 ): Promise<MedusaProductListResult & { complete: boolean }> {
-  const first = await fetchProductsByCategoryId(categoryId, 60, { includeSubcategories: options.includeSubcategories, offset: 0 });
+  return fetchBoundedCatalog(
+    (limit, offset) => fetchProductsByCategoryId(categoryId, limit, { includeSubcategories: options.includeSubcategories, offset }),
+    options,
+  );
+}
+
+export async function fetchBoundedCatalog(
+  readPage: (limit: number, offset: number) => Promise<MedusaProductListResult>,
+  options: { offset: number; fallbackLimit: number },
+): Promise<MedusaProductListResult & { complete: boolean }> {
+  const first = await readPage(60, 0);
   if (first.count > 600) {
     const page = options.offset === 0 && options.fallbackLimit <= 60
       ? { products: first.products.slice(0, options.fallbackLimit), count: first.count }
-      : await fetchProductsByCategoryId(categoryId, options.fallbackLimit, { includeSubcategories: options.includeSubcategories, offset: options.offset });
+      : await readPage(options.fallbackLimit, options.offset);
     return { ...page, complete: false };
   }
   const offsets = Array.from({ length: Math.max(0, Math.ceil(first.count / 60) - 1) }, (_, index) => (index + 1) * 60);
   const rest: MedusaProductListResult[] = [];
   // Bound cold-cache fan-out while retaining full-category canonical deduplication.
   for (let index = 0; index < offsets.length; index += 3) {
-    rest.push(...await Promise.all(offsets.slice(index, index + 3).map(offset => fetchProductsByCategoryId(categoryId, 60, { includeSubcategories: options.includeSubcategories, offset }))));
+    rest.push(...await Promise.all(offsets.slice(index, index + 3).map(offset => readPage(60, offset))));
   }
   return { products: dedupeMedusaProducts([first, ...rest].flatMap(page => page.products)), count: first.count, complete: true };
 }

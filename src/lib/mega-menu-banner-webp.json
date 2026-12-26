@@ -1,0 +1,26 @@
+{
+  "https://oweg-s3-408760997836-ap-south-1-an.s3.ap-south-1.amazonaws.com/headercategorybanner/home-appliances/a66bfe72-1ebc-4613-a628-2b08bc15a57e.png": {
+    "updatedAt": "2026-10-05T16:51:57.463Z",
+    "src": "/category-menu-banners/home-appliances-47ebc0a7f7.webp"
+  },
+  "https://oweg-s3-408760997836-ap-south-1-an.s3.ap-south-1.amazonaws.com/headercategorybanner/kitchen-appliances/d41925a4-c771-4c1d-bc7d-d169c005eb16.png": {
+    "updatedAt": "2026-10-27T08:14:02.605Z",
+    "src": "/category-menu-banners/kitchen-appliances-59a40bc946.webp"
+  },
+  "https://oweg-s3-408760997836-ap-south-1-an.s3.ap-south-1.amazonaws.com/headercategorybanner/computer-mobile-accessories/9ea95aa9-a260-4eaf-8694-b476d2d66c72.png": {
+    "updatedAt": "2026-10-27T09:33:11.159Z",
+    "src": "/category-menu-banners/computer-mobile-accessories-8c712f8eb4.webp"
+  },
+  "https://oweg-s3-408760997836-ap-south-1-an.s3.ap-south-1.amazonaws.com/headercategorybanner/hardware/e598ab2d-17d0-4d28-98f9-48bccf2bcf4f.png": {
+    "updatedAt": "2026-10-27T09:37:40.030Z",
+    "src": "/category-menu-banners/hardware-d481a1b714.webp"
+  },
+  "https://oweg-s3-408760997836-ap-south-1-an.s3.ap-south-1.amazonaws.com/headercategorybanner/health-care/aab1d4ea-6949-4335-861e-7cbb44a2efa2.png": {
+    "updatedAt": "2026-12-16T07:42:48.664Z",
+    "src": "/category-menu-banners/health-care-b54f6ebc0a.webp"
+  },
+  "https://oweg-s3-408760997836-ap-south-1-an.s3.ap-south-1.amazonaws.com/headercategorybanner/surveillance-security/278ebeb8-514b-462a-9775-9fd463909a9f.png": {
+    "updatedAt": "2026-10-27T09:35:50.740Z",
+    "src": "/category-menu-banners/surveillance-security-ae8d6a7a5c.webp"
+  }
+}

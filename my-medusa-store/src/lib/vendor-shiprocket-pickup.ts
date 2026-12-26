@@ -4,6 +4,7 @@ import { VENDOR_MODULE } from "../modules/vendor"
 import {
   getConfiguredEasyShipProviderName,
   getEasyShipProvider,
+  type EasyShipProviderName,
 } from "../services/easy-ship"
 import ShiprocketService from "../services/shiprocket"
 import { getItemUnits } from "./vendor-order-workflow"
@@ -127,14 +128,15 @@ export async function retrieveVendorOrThrow(req: MedusaRequest, vendorId: string
  */
 export async function ensureVendorEasyShipPickup(
   req: MedusaRequest,
-  vendor: any
+  vendor: any,
+  selectedProvider?: EasyShipProviderName
 ): Promise<{ pickup_location: string; pin_code: string; address: VendorPickupAddress }> {
-  if (getConfiguredEasyShipProviderName() === "shiprocket") {
+  if ((selectedProvider || getConfiguredEasyShipProviderName()) === "shiprocket") {
     return ensureVendorShiprocketPickup(req, vendor)
   }
 
   const pickup = buildVendorPickupAddress(vendor)
-  const provider = getEasyShipProvider()
+  const provider = getEasyShipProvider(selectedProvider)
   const ensured = await provider.ensurePickup(pickup)
   const pickupLocation = ensured.pickup_location || pickup.pickup_location
   const warehouseIdMatch = /^ITLWH:(\d+)$/i.exec(String(pickupLocation))
@@ -148,12 +150,17 @@ export async function ensureVendorEasyShipPickup(
     id: vendor.id,
     metadata: {
       ...metadata,
-      itl_pickup_location: pickupLocation,
-      itl_pickup_fingerprint: pickup.fingerprint,
-      itl_pickup_pincode: ensured.pin_code || pickup.pin_code,
-      ...(warehouseIdMatch
-        ? { itl_warehouse_id: warehouseIdMatch[1] }
-        : {}),
+      ...(provider.name === "itl"
+        ? {
+            itl_pickup_location: pickupLocation,
+            itl_pickup_fingerprint: pickup.fingerprint,
+            itl_pickup_pincode: ensured.pin_code || pickup.pin_code,
+            ...(warehouseIdMatch ? { itl_warehouse_id: warehouseIdMatch[1] } : {}),
+          }
+        : {
+            [`${provider.name}_pickup_location`]: pickupLocation,
+            [`${provider.name}_pickup_pincode`]: ensured.pin_code || pickup.pin_code,
+          }),
       easy_ship_provider: provider.name,
     },
   })

@@ -18,6 +18,7 @@ import { acceptanceDeadline } from "../../../../../lib/vendor-acceptance-deadlin
 import { mergeVendorWorkflowMetadata } from "../../../../../lib/vendor-order-workflow"
 import { reassignmentExcludedVendorIds } from "../../../../../lib/vendor-reassignment-exclusions"
 import { normalizeOrderPublicSkus } from "../../../../../lib/order-public-sku"
+import { notifyVendorsOfNewOrder } from "../../../../../lib/notify-vendors-of-new-order"
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const orderId = String(req.params?.id || "")
@@ -34,6 +35,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       cancelVendorAssignment: body.cancel_vendor_assignment === true,
       reason: String(body.reason || "").trim(),
     }))
+    try {
+      await notifyVendorsOfNewOrder(orderId, req.scope.resolve(Modules.ORDER))
+    } catch (error) {
+      console.warn("[vendor-reshuffle] new-order email failed", error)
+    }
     return res.json(result)
   } catch (error: any) {
     console.error("[vendor-reshuffle]", error)

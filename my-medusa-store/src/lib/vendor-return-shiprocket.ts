@@ -2,14 +2,17 @@ import type { MedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import ReturnModuleService from "../modules/returns/service"
 import { RETURN_MODULE } from "../modules/returns"
-import { getEasyShipProvider } from "../services/easy-ship"
+import { getEasyShipProvider, type EasyShipProviderName } from "../services/easy-ship"
 import { syncOrderReturnMetadata } from "../services/sync-order-return-metadata"
 import { getVendorWorkflow, getVendorWorkflows } from "./vendor-order-workflow"
 import {
   buildVendorPickupAddress,
+  ensureVendorEasyShipPickup,
   estimatePackageFromVendorItems,
   retrieveVendorOrThrow,
 } from "./vendor-shiprocket-pickup"
+import { getSharedDbPool } from "./db-pool"
+import { returnRequestOwnedByVendorProducts } from "./vendor-owned-returns"
 
 export type ReverseCourierSelection = {
   reverse_courier_id: number
@@ -258,6 +261,37 @@ export async function resolveVendorOwnedReturn(
     return { error: { status: 403, message: "Return does not belong to this vendor" } as const }
   }
 
+  const pool = getSharedDbPool()
+  const hasOwnedReturnLines = await returnRequestOwnedByVendorProducts(
+    pool,
+    returnRequestId,
+    Array.from(vendorProductIds)
+  )
+  if (!hasOwnedReturnLines) {
+    let fallbackOwned = false
+    try {
+      const returnItems = await returnService.listReturnRequestItems({
+        return_request_id: request.id,
+      })
+      const orderItems = order.items || []
+      fallbackOwned = (returnItems || []).some((line: any) => {
+        const original = orderItems.find((oi: any) => oi.id === line.order_item_id)
+        const productId = original?.product_id || original?.variant?.product_id
+        return productId && vendorProductIds.has(productId)
+      })
+    } catch {
+      fallbackOwned = false
+    }
+    if (!fallbackOwned) {
+      return {
+        error: {
+          status: 403,
+          message: "Return does not include items from this vendor",
+        } as const,
+      }
+    }
+  }
+
   return {
     request,
     order,
@@ -270,6 +304,8 @@ export async function initiateEasyShipReversePickup(params: {
   req: MedusaRequest
   returnRequestId: string
   vendorId: string
+  providerName?: EasyShipProviderName
+  courierService?: string | null
   reason?: string
   courierOverride?: {
     courier_id: number
@@ -278,10 +314,10 @@ export async function initiateEasyShipReversePickup(params: {
   }
   bookedBy?: "admin" | "vendor"
 }): Promise<{ return_request: any; shiprocket: any; provider: string }> {
-  const { req, returnRequestId, vendorId, reason, courierOverride, bookedBy } = params
+  const { req, returnRequestId, vendorId, reason, courierOverride, bookedBy, providerName, courierService } = params
   const returnService: ReturnModuleService = req.scope.resolve(RETURN_MODULE)
   const orderModuleService = req.scope.resolve(Modules.ORDER)
-  const provider = getEasyShipProvider()
+  const provider = getEasyShipProvider(providerName)
 
   const requests = await returnService.listReturnRequests({ id: returnRequestId })
   if (!requests.length) {
@@ -319,6 +355,9 @@ export async function initiateEasyShipReversePickup(params: {
 
   const vendor = await retrieveVendorOrThrow(req, vendorId)
   const warehouse = buildVendorPickupAddress(vendor)
+  const vendorWarehouse = await ensureVendorEasyShipPickup(req, vendor, provider.name)
+  const ekartWarehouse = provider.name === "ekart" ? vendorWarehouse : null
+  const xpressbeesWarehouse = provider.name === "xpressbees" ? vendorWarehouse : null
   const returnItems = await returnService.listReturnRequestItems({
     return_request_id: request.id,
   })
@@ -365,6 +404,12 @@ export async function initiateEasyShipReversePickup(params: {
     weight: pkg.weight,
     courier_id: selection.reverse_courier_id,
     courier_name: selection.reverse_courier_name,
+    pickup_location: vendorWarehouse.pickup_location,
+    return_address_id: vendorWarehouse.pickup_location,
+    ...(ekartWarehouse ? { vendor_pickup_alias: ekartWarehouse.pickup_location } : {}),
+    ...(xpressbeesWarehouse ? { pickup_location: xpressbeesWarehouse.pickup_location } : {}),
+    ...(courierService ? { courier_service: courierService } : {}),
+    gstin: warehouse.gstin || "",
     order_items: returnItems.map((item: any) => {
       const original = orderItems.find((orderItem: any) => orderItem.id === item.order_item_id) as any
       return {

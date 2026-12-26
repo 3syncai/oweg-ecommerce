@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "my-medusa-store/src/lib/vendor-new-order-mailer.ts"
+        ],
+        "createdAt": "2026-12-24T12:34:49.682Z",
+        "reason": "HTML email uses the same Arial stack as existing OWEG mailers so Gmail and Outlook render it reliably"
+      }
+    ]
+  }
+}

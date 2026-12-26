@@ -1,61 +1,53 @@
 "use client";
 
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { capacitorPlugin, isNativeApp } from "@/lib/native-app";
-import styles from "./NativeBootSplash.module.css";
 
 type SplashPlugin = {
   hide: (options?: { fadeOutDuration?: number }) => Promise<void>;
 };
 
-const SESSION_KEY = "oweg.native.bootsplash.shown";
+const NAVIGATION_WAIT_MS = 3000;
 
-/**
- * Branded logo intro inside the Capacitor shell.
- * Native SplashScreen stays up until this mounts, then we fade both.
- */
 export default function NativeBootSplash() {
-  const [active, setActive] = useState(false);
-
   useEffect(() => {
     if (!isNativeApp()) return;
-    try {
-      if (sessionStorage.getItem(SESSION_KEY) === "1") {
-        void capacitorPlugin<SplashPlugin>("SplashScreen")?.hide({ fadeOutDuration: 200 });
-        return;
-      }
-      sessionStorage.setItem(SESSION_KEY, "1");
-    } catch {
-      /* sessionStorage may be unavailable */
-    }
-    setActive(true);
+    const splash = capacitorPlugin<SplashPlugin>("SplashScreen");
+    if (!splash) return;
 
-    const hideNative = window.setTimeout(() => {
-      void capacitorPlugin<SplashPlugin>("SplashScreen")?.hide({ fadeOutDuration: 400 });
-    }, 400);
+    const desktop = window.matchMedia("(min-width: 768px)");
+    let finished = false;
 
-    const done = window.setTimeout(() => setActive(false), 1600);
+    const hide = () => {
+      if (finished) return;
+      finished = true;
+      observer.disconnect();
+      desktop.removeEventListener("change", check);
+      window.clearTimeout(timeout);
+      void splash.hide({ fadeOutDuration: 200 }).catch(error => {
+        console.warn("Unable to dismiss the native splash screen", error);
+      });
+    };
+
+    const check = () => {
+      const headerReady = Boolean(document.documentElement.dataset.owegScrollChrome);
+      const dockReady = desktop.matches || Boolean(document.querySelector('[data-oweg-mobile-dock="interactive"]'));
+      if (headerReady && dockReady) hide();
+    };
+
+    const observer = new MutationObserver(check);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-oweg-scroll-chrome"] });
+    observer.observe(document.body, { childList: true, subtree: true });
+    desktop.addEventListener("change", check);
+    const timeout = window.setTimeout(hide, NAVIGATION_WAIT_MS);
+    check();
+
     return () => {
-      window.clearTimeout(hideNative);
-      window.clearTimeout(done);
+      observer.disconnect();
+      desktop.removeEventListener("change", check);
+      window.clearTimeout(timeout);
     };
   }, []);
 
-  if (!active) return null;
-
-  return (
-    <div className={styles.overlay} aria-hidden>
-      <div className={styles.mark}>
-        <Image
-          src="/icons/brand/oweg-wordmark.svg"
-          alt=""
-          width={140}
-          height={40}
-          priority
-          unoptimized
-        />
-      </div>
-    </div>
-  );
+  return null;
 }

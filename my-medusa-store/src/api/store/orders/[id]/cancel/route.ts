@@ -6,6 +6,7 @@ import { encryptBankDetails } from "../../../../../services/return-bank-crypto"
 import { getSharedDbPool } from "../../../../../lib/db-pool"
 import { reverseVendorEarningsForOrder } from "../../../../../lib/vendor-earnings"
 import { withVendorOrderAssignmentLock } from "../../../../../lib/vendor-order-assignment-lock"
+import { customerFacingShipment } from "../../../../../lib/vendor-order-workflow"
 
 const BLOCKED_SHIPROCKET = new Set([
   "picked_up",
@@ -121,7 +122,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const metadata = { ...(order.metadata || {}) } as Record<string, unknown>
-    const shiprocketStatus = String(metadata.shiprocket_status || "").toLowerCase()
+    const shiprocketStatus = String(
+      customerFacingShipment(metadata)?.status || metadata.shiprocket_status || ""
+    ).toLowerCase()
     const fulfillment = String(orderAny?.fulfillment_status || "").toLowerCase()
 
     if (BLOCKED_SHIPROCKET.has(shiprocketStatus) || fulfillment === "shipped" || fulfillment === "delivered") {

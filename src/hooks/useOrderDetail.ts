@@ -108,6 +108,7 @@ export function useOrderDetail(orderId?: string) {
     const interval = window.setInterval(() => {
       if (orderRef.current?.fulfillment_status === "delivered") return;
       void fetchLatest(false, false);
+      void loadReturnRequests();
     }, 10000);
 
     window.addEventListener("focus", onFocus);

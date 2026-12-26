@@ -1,0 +1,74 @@
+// Ships logs from this VPS into Loki.
+//   PM2:           /root/.pm2/logs/<app>-out.log and <app>-error.log
+//                  (medusa-api, oweg-payment-worker, oweg-notification-worker,
+//                   oweg-commission-settlement)
+//   OpenLiteSpeed: /usr/local/lsws/logs/{error,access}.log
+// In Grafana > Explore (Loki) try:  {app="medusa-api", stream="error"}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}
+
+// ---------- PM2 ----------
+local.file_match "pm2" {
+  path_targets = [{ "__path__" = "/pm2logs/*.log" }]
+}
+
+discovery.relabel "pm2" {
+  targets = local.file_match.pm2.targets
+
+  rule {
+    source_labels = ["__path__"]
+    regex         = ".*/(.+)-(out|error)\\.log"
+    target_label  = "app"
+    replacement   = "$1"
+  }
+  rule {
+    source_labels = ["__path__"]
+    regex         = ".*/(.+)-(out|error)\\.log"
+    target_label  = "stream"
+    replacement   = "$2"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "pm2"
+  }
+  rule {
+    target_label = "host"
+    replacement  = "oweg-vps"
+  }
+}
+
+loki.source.file "pm2" {
+  targets       = discovery.relabel.pm2.output
+  forward_to    = [loki.process.pm2.receiver]
+  tail_from_end = true
+}
+
+// Tag error-looking lines with a low-cardinality `level` label so they are
+// cheap to filter and chart. (Rotated *.log.gz files do not match *.log.)
+loki.process "pm2" {
+  stage.regex {
+    expression = "(?i)(?P<level>error|fatal|unhandled|exception|warn)"
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+// ---------- OpenLiteSpeed ----------
+local.file_match "lsws" {
+  path_targets = [
+    { "__path__" = "/lswslogs/error.log",  "job" = "openlitespeed", "stream" = "error",  "host" = "oweg-vps" },
+    { "__path__" = "/lswslogs/access.log", "job" = "openlitespeed", "stream" = "access", "host" = "oweg-vps" },
+  ]
+}
+
+loki.source.file "lsws" {
+  targets       = local.file_match.lsws.targets
+  forward_to    = [loki.write.local.receiver]
+  tail_from_end = true
+}
