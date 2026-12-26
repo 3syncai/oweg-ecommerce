@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgePercent, ChevronRight, CircleHelp, Headphones, House, LayoutGrid, Menu, PackageCheck, Phone, ShieldCheck, ShoppingBag, Star, Tag, X } from "lucide-react";
+import { ArrowRight, BadgePercent, ChevronRight, CircleHelp, Menu, PackageCheck, Phone, ShieldCheck, ShoppingBag, Star, Tag, X } from "lucide-react";
 import { CategoryLink } from "@/components/modules/CategoryNavigation";
 import { requestMobileCategories } from "@/components/mobile/mobile-category-navigation";
 import { COMPUTER_INPUT_GROUP_HANDLE, COOKWARE_GROUP_HANDLE } from "@/lib/home-subcategories";
@@ -185,14 +185,10 @@ export default function MobileShopMenu() {
                 <Image src="/images/navigation/oweg-white.webp" alt="OWEG" width={204} height={51} unoptimized />
               </Link>
               <p className={styles.mobileShopBrandLine}>Home · Kitchen · Lifestyle</p>
-              <div className={styles.mobileShopWelcome}>
-                <p>Hello, Welcome to OWEG</p>
-                <p>Shop smart for a better home</p>
-              </div>
             </div>
             <button type="button" className={styles.mobileShopClose} aria-label="Close shopping menu"
               autoFocus onClick={() => dialog.current?.close()}>
-              <X size={18} aria-hidden="true" />
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
           <nav className={styles.mobileShopSections} aria-label="Shop and support">
@@ -209,7 +205,6 @@ export default function MobileShopMenu() {
                 return (
                   <Link key={href} href={href} prefetch={false} className={styles.mobileShopShortcut} onClick={() => dialog.current?.close()}>
                     <Icon size={22} aria-hidden="true" />
-                    {href === "/flash-sale" && <i className={styles.mobileShopDealDot} aria-hidden="true" />}
                     <span>{href === "/flash-sale" && label === "Discounts" ? "Deals" : label}</span>
                   </Link>
                 );
@@ -217,9 +212,9 @@ export default function MobileShopMenu() {
             </div>
             <section ref={categories} tabIndex={-1} className={styles.mobileShopCategories} aria-labelledby="mobile-shop-category-heading">
               <div className={styles.mobileShopCategoryHeading}>
-                <h2 id="mobile-shop-category-heading">Shop by Category</h2>
+                <h2 id="mobile-shop-category-heading">Shop by category</h2>
                 <button type="button" onClick={openCategories}>
-                  View All <ArrowRight size={13} aria-hidden="true" />
+                  View all <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
               <div className={styles.mobileShopCategoryGrid}>
@@ -233,15 +228,11 @@ export default function MobileShopMenu() {
                     <span>{category.title}</span>
                   </CategoryLink>
                 ))}
-                <button type="button" className={styles.mobileShopCategoryTile} data-more="true" onClick={openCategories}>
-                  <LayoutGrid size={25} aria-hidden="true" />
-                  <span>More<br />Categories</span>
-                </button>
               </div>
             </section>
             {support.length > 0 && (
               <section className={styles.mobileShopGroup} aria-label="Support">
-                <h2><Headphones size={19} aria-hidden="true" /> Support</h2>
+                <h2>Support</h2>
                 <div className={styles.mobileShopLinks}>
                   {support.map(({ label, href }) => {
                     const Icon = icons[href] ?? CircleHelp;
@@ -257,13 +248,8 @@ export default function MobileShopMenu() {
               </section>
             )}
             <Link href="/c/kitchen-appliances" prefetch={false} className={styles.mobileShopPromotion} onClick={() => dialog.current?.close()}>
-              <span className={styles.mobileShopPromotionIcon}><House size={34} aria-hidden="true" /></span>
-              <span className={styles.mobileShopPromotionCopy}>
-                <strong>The Home Edit</strong>
-                <span>Big little home upgrades.</span>
-                <span className={styles.mobileShopPromotionOffer}>Up to 80% OFF</span>
-              </span>
-              <ChevronRight className={styles.mobileShopPromotionArrow} size={24} aria-hidden="true" />
+              <Image src="/page-banners/appliances-wide-v3.webp" width={1600} height={537}
+                alt="Up to 80% off selected appliances — shop kitchen appliances" sizes="(max-width: 430px) 90vw, 360px" />
             </Link>
           </nav>
         </div>

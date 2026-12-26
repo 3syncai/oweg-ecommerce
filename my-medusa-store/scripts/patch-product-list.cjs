@@ -10,6 +10,7 @@ module.exports = function patchProductList() {
     buildSync({ absWorkingDir: root, entryPoints: ["src/admin/components/product-list-columns.tsx"], outfile: path.join(dashboard, output), bundle: true, packages: "external", format, platform: "browser", jsx: "automatic", target: "es2020", logLevel: "silent" })
   const chunk = fs.readdirSync(path.join(dashboard, "dist")).find(name => /^product-list-.*\.mjs$/.test(name))
   if (!chunk) throw new Error("Product list dashboard bundle not found")
+  require("./patch-product-export.cjs")(dashboard, chunk)
   for (const [file, before, after, dependency] of [
     [path.join(dashboard, "dist", chunk), "const columns = useColumns();", "const columns = useOwegProductListColumns(useColumns(), products);", 'import { useOwegProductListColumns } from "./oweg-product-list.mjs";'],
     [path.join(dashboard, "dist/app.js"), "const columns = useColumns();", 'const columns = require("./oweg-product-list.cjs").useOwegProductListColumns(useColumns(), products);', ""],

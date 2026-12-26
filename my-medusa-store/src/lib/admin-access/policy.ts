@@ -3,7 +3,7 @@ import { matchesPath, isReservedAdminApi, type AdminAccess, type AdminPermission
 
 const API_GROUPS: Array<[AdminPermission, string[]]> = [
   ["customers", ["customers", "customer-groups"]],
-  ["catalog", ["products", "product-variants", "product-categories", "collections", "product-types", "product-tags", "price-lists", "price-preferences", "inventory-items", "stock-locations", "reservation-items"]],
+  ["catalog", ["product-exports", "products", "product-variants", "product-categories", "collections", "product-types", "product-tags", "price-lists", "price-preferences", "inventory-items", "stock-locations", "reservation-items"]],
   ["orders", ["orders", "draft-orders", "packet-booking", "fulfillments", "payment-collections", "payments"]],
   ["returns", ["return-requests", "return-packet-booking", "returns", "return-reasons", "claims", "exchanges"]],
   ["vendors", ["vendors", "brand-authorizations"]],
@@ -36,6 +36,9 @@ export function canAccessAdminApi(access: AdminAccess, method: string, path: str
   if (!access.active || access.kind === "unassigned") return false
   if (access.must_change_password) return false
   if (access.kind === "superadmin") return true
+  if (matchesPath(path, "/admin/product-exports")) {
+    return access.permissions.includes("catalog") || access.permissions.includes("catalog.products")
+  }
   // Unknown/admin infrastructure endpoints are denied unless explicitly allowed.
   if (path === "/admin/users/me" && ["GET", "HEAD"].includes(method)) return true
   if (isReservedAdminApi(path)) return false
@@ -70,6 +73,7 @@ export function canAccessAdminApi(access: AdminAccess, method: string, path: str
 
 /** Existing server integrations retain commerce APIs, never access management. */
 export function canServiceKeyAccess(method: string, path: string): boolean {
+  if (matchesPath(path, "/admin/product-exports")) return false
   return requiredAdminPermission(path) !== null ||
     ((method === "GET" || method === "HEAD") && SHARED_READS.some(root => matchesPath(path, `/admin/${root}`)))
 }

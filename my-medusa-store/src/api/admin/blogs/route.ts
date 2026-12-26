@@ -1,18 +1,19 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import type BlogModuleService from "../../../modules/blog/service"
+import type { BlogPostInput } from "../../../modules/blog/service"
 import { deleteBlogAssets } from "../../../lib/blog-images"
 
 function service(req: MedusaRequest) {
   return req.scope.resolve("blog") as BlogModuleService
 }
 
-function inputOf(body: unknown) {
+function inputOf(body: unknown): BlogPostInput {
   const value = body && typeof body === "object" ? body as Record<string, unknown> : {}
   const title = typeof value.title === "string" ? value.title.trim() : ""
   const content = typeof value.content === "string" ? value.content.trim() : ""
   const published_by = typeof value.published_by === "string" ? value.published_by.trim() : ""
   const images = Array.isArray(value.images) ? value.images : []
-  const image_layout = value.image_layout === "horizontal" ? "horizontal" : value.image_layout === "grid" ? "grid" : "grid"
+  const image_layout = value.image_layout === "horizontal" ? "horizontal" : "grid"
   const image_size = ["small", "medium", "large"].includes(String(value.image_size)) ? value.image_size as "small" | "medium" | "large" : "medium"
   const text_size = ["small", "medium", "large"].includes(String(value.text_size)) ? value.text_size as "small" | "medium" | "large" : "medium"
   if (!title || title.length > 180) throw new Error("Title is required and must be 180 characters or fewer.")
@@ -46,7 +47,8 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
     const nextInput = inputOf(body)
     const post = await blog.updateBlogPost(id, nextInput)
     const retainedKeys = new Set(nextInput.images.map((image) => image.key))
-    await deleteBlogAssets((existing.images || []).filter((image: { key?: string }) => !retainedKeys.has(image.key || "")))
+    const previousImages = Array.isArray(existing.images) ? existing.images : []
+    await deleteBlogAssets(previousImages.filter((image: { key?: string }) => !retainedKeys.has(image?.key || "")))
     return res.json({ post })
   } catch (error) { return res.status(400).json({ message: error instanceof Error ? error.message : "Could not update blog post." }) }
 }
