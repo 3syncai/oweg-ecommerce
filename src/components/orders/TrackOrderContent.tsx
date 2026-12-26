@@ -5,16 +5,17 @@ import BrandLoader from "@/components/ui/BrandLoader";
 import OrderBreadcrumbs from "@/components/orders/OrderBreadcrumbs";
 import OrderCopyButton from "@/components/orders/OrderCopyButton";
 import OrderVerticalTimeline from "@/components/orders/OrderVerticalTimeline";
+import ShipmentUpdates from "@/components/orders/ShipmentUpdates";
 import OrdersUiIcon from "@/components/ui/icons/orders-ui/OrdersUiIcon";
 import { useOrderDetail } from "@/hooks/useOrderDetail";
 import { isCancelledStatusImage, resolveOrderStatusImage } from "@/lib/order-status-assets";
 import { getTrackHeroContent, getVerticalTrackingSteps } from "@/lib/order-tracker";
+import { getCustomerShipments, shipmentMilestoneTime } from "@/lib/order-shipment-tracking";
 import {
   buildOrderHref,
   formatShippingAddress,
   getGoogleMapsUrl,
   getOrderDisplayLabel,
-  getShiprocketAwb,
 } from "@/lib/order-utils";
 
 type TrackOrderContentProps = {
@@ -26,11 +27,20 @@ export default function TrackOrderContent({ orderId, orderNumber }: TrackOrderCo
   const { order, loading, error, existingReturn } = useOrderDetail(orderId);
 
   const displayLabel = getOrderDisplayLabel(order, orderNumber);
-  const awb = getShiprocketAwb(order);
+  const shipments = getCustomerShipments(order);
   const hero = getTrackHeroContent(order, existingReturn);
   const statusImageSrc = resolveOrderStatusImage(order, existingReturn);
   const isCancelledHero = isCancelledStatusImage(statusImageSrc);
-  const steps = getVerticalTrackingSteps(order, existingReturn);
+  const steps = getVerticalTrackingSteps(order, existingReturn).map((step) => {
+    // The order is updated on each tracking refresh; that is not the time the
+    // package was processed or shipped. Only show a timestamp when we have a scan.
+    if (step.key === "processing") return { ...step, timestamp: undefined };
+    if (step.key === "shipped") {
+      const stage = step.label.toLowerCase().includes("out for delivery") ? "out_for_delivery" : "shipped";
+      return { ...step, timestamp: shipmentMilestoneTime(shipments, stage) };
+    }
+    return step;
+  });
   const address = order?.shipping_address;
   const detailHref = buildOrderHref(orderId, order?.display_id ?? orderNumber);
   const mapsUrl = getGoogleMapsUrl(address);
@@ -98,13 +108,13 @@ export default function TrackOrderContent({ orderId, orderNumber }: TrackOrderCo
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,300px)] xl:gap-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
-          <div className="mb-5 flex items-center gap-2">
-            <OrdersUiIcon name="live-tracking" size={20} className="h-5 w-5" />
-            <p className="text-sm font-semibold text-slate-900">Live Tracking</p>
+          <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4 sm:mb-6">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-green-50"><OrdersUiIcon name="live-tracking" size={19} className="h-[19px] w-[19px]" /></span>
+            <div><h2 className="text-sm font-semibold text-slate-900 sm:text-base">Order updates</h2><p className="mt-0.5 text-xs leading-5 text-slate-500">Follow your order from placement to delivery.</p></div>
           </div>
-          <OrderVerticalTimeline steps={steps} />
+          <OrderVerticalTimeline steps={steps} shippingDetails={<ShipmentUpdates shipments={shipments} />} />
         </div>
 
         <div className="space-y-4">
@@ -112,15 +122,16 @@ export default function TrackOrderContent({ orderId, orderNumber }: TrackOrderCo
             <p className="mb-4 text-sm font-semibold text-slate-900">Delivery Details</p>
 
             <div className="space-y-4">
-              {awb ? (
-                <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3">
-                  <p className="text-xs text-slate-500">Tracking ID</p>
+              {shipments.length ? shipments.map((shipment) => (
+                <div key={shipment.key} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3">
+                  <p className="text-xs text-slate-500">{shipment.courier ? `${shipment.courier} · Tracking ID` : "Tracking ID"}</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <p className="min-w-0 break-all text-sm font-semibold text-slate-900">{awb}</p>
-                    <OrderCopyButton value={awb} label="Copy" />
+                    <p className="min-w-0 break-all text-xs font-medium text-slate-800">{shipment.awb}</p>
+                    <OrderCopyButton value={shipment.awb} label="Copy" />
                   </div>
+                  {shipment.trackingUrl ? <a href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#326b29] hover:underline">Track on courier website <span aria-hidden>↗</span></a> : null}
                 </div>
-              ) : (
+              )) : (
                 <p className="text-sm text-slate-500">Tracking ID will appear once your order ships.</p>
               )}
 

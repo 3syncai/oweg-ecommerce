@@ -118,7 +118,7 @@ async function fetchTrackingForWorkflow(workflow: VendorOrderWorkflow) {
         }),
         notification_status: (payload as any).current_status,
         tracking_url:
-          workflow.tracking_url || provider.trackingUrlForAwb(String(awb)) || null,
+          (provider.name === "itl" ? provider.trackingUrlForAwb(String(awb)) : workflow.tracking_url || provider.trackingUrlForAwb(String(awb))) || null,
         label_url: workflow.label_url || null,
       }
     } catch (error: any) {
@@ -179,6 +179,13 @@ export async function syncVendorShipmentTracking(input: {
     await enqueueItlTracking(container, order, workflow, peek)
     const peekStatus = normalizeTrackingStatus(peek?.status || "")
     if (peekStatus !== "cash_collected") {
+      if (!peek?.error && Array.isArray(peek?.checkpoints)) {
+        await persistWorkflow(container, order, vendorId, {
+          tracking_events_awb: String(peek.awb || workflow.shiprocket_awb || workflow.tracking_number || workflow.self_awb || ""),
+          tracking_events: peek.checkpoints,
+          easy_tracking_checked_at: new Date().toISOString(),
+        })
+      }
       await recordItlTrackingEmail(order, workflow, peek)
       return {
         updated: false,
@@ -284,6 +291,10 @@ export async function syncVendorShipmentTracking(input: {
   const trackingStamp = {
     easy_tracking_status: status || null,
     easy_tracking_checked_at: new Date().toISOString(),
+    ...(!tracking?.error && Array.isArray(tracking?.checkpoints) ? {
+      tracking_events_awb: String(tracking.awb || workflow.shiprocket_awb || workflow.tracking_number || workflow.self_awb || ""),
+      tracking_events: tracking.checkpoints,
+    } : {}),
   }
 
   if (nextStage === "delivered" && !isSelfShip) {
