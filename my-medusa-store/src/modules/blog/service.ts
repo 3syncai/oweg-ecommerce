@@ -84,6 +84,8 @@ class BlogModuleService extends MedusaService({ BlogPost }) {
     const slug = await this.uniqueSlug(input.title)
     return this.createBlogPosts({
       ...input,
+      // Medusa types JSON columns as records, but the blog stores an array.
+      images: input.images as unknown as Record<string, unknown>,
       slug,
       status: "published",
       published_at: new Date(),
@@ -98,6 +100,7 @@ class BlogModuleService extends MedusaService({ BlogPost }) {
     return this.updateBlogPosts({
       id,
       ...input,
+      images: input.images as unknown as Record<string, unknown>,
       slug,
     })
   }
