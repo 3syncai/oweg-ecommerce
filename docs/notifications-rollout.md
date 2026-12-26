@@ -37,5 +37,10 @@ Everything is OFF until switched on, so deploying the code changes nothing for c
 2. Deploy the code. With no new env vars, nothing is created or sent.
 3. Canary: set `NOTIFICATIONS_ENABLED=true` and `NOTIFICATIONS_CANARY_IDS=<your customer id>,<your vendor id>`. Everyone gets in-app inbox rows, but push and email go only to the listed ids. Place a test order and walk the flows.
 4. Sweeps stay off until `NOTIFICATIONS_SWEEP_START=<ISO time>` is set (use the moment you want them to begin). They never look at events older than that time.
-5. When happy, remove `NOTIFICATIONS_CANARY_IDS`. Set `NOTIFICATIONS_EMAIL_ENABLED=true` last.
+5. When happy, remove `NOTIFICATIONS_CANARY_IDS`. Set `NOTIFICATION_EMAIL_ENABLED=true` last.
 Rollback: set `NOTIFICATIONS_ENABLED=false` (instant, no deploy of code needed beyond the env change). Tables can stay.
+
+## Push credentials and email links
+- Web Push (PWA): `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` (generate with `npx web-push generate-vapid-keys`), `WEB_PUSH_SUBJECT=mailto:...`. Use the same keys on every server or existing subscriptions stop delivering.
+- Native apps (FCM; iOS is delivered via APNs through Firebase): `FCM_PROJECT_ID` plus `FCM_SERVICE_ACCOUNT_FILE` (path to the service-account JSON, kept outside the repo) or `FCM_SERVICE_ACCOUNT_JSON`. The key must come from the same Firebase project as the app's `google-services.json` / `GoogleService-Info.plist`.
+- `ORDER_EMAIL_STOREFRONT_URL` must be an `https://` origin (no path). Notification emails fail with `invalid_storefront_origin` otherwise, and the delivery row only shows a generic `TRANSPORT_ERROR`.

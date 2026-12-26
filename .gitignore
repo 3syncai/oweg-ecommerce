@@ -116,3 +116,7 @@ public/swe-worker*
 **/.env.web-push
 .env.meilisearch.*
 !.env.meilisearch.example
+
+# Firebase / Google service-account keys
+*-firebase-adminsdk-*.json
+service-account*.json
