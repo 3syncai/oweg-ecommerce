@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { ProductLink } from '@/components/modules/ProductLink'
 import { ChevronLeft, ChevronRight, Zap, ArrowRight } from 'lucide-react'
 import { ImageOff } from 'lucide-react'
 import axios from 'axios'
@@ -271,16 +272,16 @@ function FlashSaleProductCard({ product, showImageFallback }: { product: FlashSa
   return (
     <article className={styles.card}>
       <div className={styles.media}>
-        <Link href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
+        <ProductLink href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
           {showImageFallback && failedImage === imageUrl ? (
             <div className={styles.fallback} role="img" aria-label={`${product.title}: image unavailable`}><ImageOff size={26} /><span>Image unavailable</span></div>
           ) : <Image src={imageUrl} alt={product.title} fill className={styles.image} sizes="(max-width: 639px) 160px, 190px" onError={showImageFallback ? () => setFailedImage(imageUrl) : undefined} />}
-        </Link>
+        </ProductLink>
         <span className={styles.deal}>Deal</span>
         <WishlistHeartButton productId={product.id} name={product.title} size={18} saved={isWishlisted} className={styles.wishlist} />
       </div>
       <div className={styles.body}>
-        <Link href={productHref} prefetch={false} className={styles.title}>{product.title}</Link>
+        <ProductLink href={productHref} prefetch={false} className={styles.title}>{product.title}</ProductLink>
         {product.seller && <small className="break-words">{product.seller}</small>}
         <div className={styles.pricing}>
           <span className={styles.price}>{inr.format(price)}</span>

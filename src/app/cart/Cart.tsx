@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ProductLink } from "@/components/modules/ProductLink";
 import Image from "next/image";
 import ShoppingEmptyState from "@/components/shopping/ShoppingEmptyState";
 import surface from "@/components/shopping/ShoppingSurface.module.css";
@@ -884,7 +885,7 @@ const Cart: React.FC = () => {
                     const slug = encodeURIComponent(String(p.handle || p.id));
                     const href = `/productDetail/${slug}?id=${encodeURIComponent(String(p.id))}`;
                     return (
-                      <Link
+                      <ProductLink
                         key={p.id}
                         href={href}
                         className="rounded-xl border border-slate-200/60 overflow-hidden bg-white hover:border-[var(--oweg-green)]/40 hover:shadow-[0_12px_32px_-12px_rgba(44,52,47,0.14)] transition-all duration-200"
@@ -910,7 +911,7 @@ const Cart: React.FC = () => {
                             <div className="text-xs text-slate-400 line-through">{formatCurrency(p.mrp)}</div>
                           </div>
                         </div>
-                      </Link>
+                      </ProductLink>
                     );
                   })}
                 </div>

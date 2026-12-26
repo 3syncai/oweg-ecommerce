@@ -111,6 +111,7 @@ test('expired countdown makes no per-second API loop; hidden tabs stop flash-sal
     axios: { get: async () => { requests++; return { status: 200, data: sale } } },
     'next/image': {}, 'next/link': {}, 'lucide-react': {},
     '@/contexts/AuthProvider': {}, '@/hooks/useWishlistMutations': {}, '@/components/modules/ProductCardQuickActions': {},
+    '@/components/modules/ProductLink': {}, '@/components/modules/RailEdgeArrows': {}, '@/components/ui/WishlistHeartButton': {},
     './FlashSaleSection.module.css': {},
     '@/lib/flash-sale-display': load('src/lib/flash-sale-display.ts'),
   }, h.globals)

@@ -3,6 +3,7 @@
 import BrandLoader from "@/components/ui/BrandLoader";
 import { useOnlineStatus, useSlowPending } from "@/hooks/useOnlineStatus";
 import Link from "next/link"
+import { ProductLink } from "@/components/modules/ProductLink"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import { useEffect, useState } from "react"
@@ -319,7 +320,7 @@ function SearchPageContent() {
                         : (mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0)
                       const href = `/productDetail/${product.handle || product.id}?id=${encodeURIComponent(product.id)}`
                       return (
-                        <Link key={product.id} href={href} className={`group ${styles.searchCard}`}>
+                        <ProductLink key={product.id} href={href} className={`group ${styles.searchCard}`}>
                           <div className={styles.searchImage}>
                             {product.thumbnail ? (
                               <Image src={product.thumbnail} alt={product.title || "Product"} fill className="object-contain p-3" sizes="(max-width: 640px) 50vw, 25vw" />
@@ -342,7 +343,7 @@ function SearchPageContent() {
                               {mrp > price ? <span className="text-xs text-slate-400 line-through">{priceFormatter.format(mrp)}</span> : null}
                             </div>
                           </div>
-                        </Link>
+                        </ProductLink>
                       )
                     })}
                   </div>
