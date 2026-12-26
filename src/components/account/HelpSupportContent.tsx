@@ -177,24 +177,17 @@ export default function HelpSupportContent({ embedded = false }: HelpSupportCont
         <p className="text-sm text-gray-600">
           Reach our support team by email and we will get back to you as soon as possible.
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4">
           <a
-            href={`mailto:${SUPPORT_EMAIL}`}
+            href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#66C940]/30 bg-[#EAF8E7] px-4 py-2.5 text-sm font-semibold text-[#398e25] transition hover:bg-[#dff5d8]"
           >
             <Mail className="h-4 w-4" aria-hidden="true" />
             <span className="break-all">{SUPPORT_EMAIL}</span>
           </a>
-          <a
-            href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(SUPPORT_EMAIL)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-full border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#28652d] transition hover:border-green-300 hover:bg-green-50"
-          >
-            Open Gmail <span className="ml-1" aria-hidden="true">↗</span>
-          </a>
         </div>
-        <p className="mt-2 text-xs leading-5 text-gray-500">The email address opens your default mail app. You can also use Gmail.</p>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
