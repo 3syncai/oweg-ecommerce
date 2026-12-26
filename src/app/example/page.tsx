@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import { CheckCircle2, ClipboardList, Folder, Rocket, XCircle } from 'lucide-react';
 
 interface Product {
   product_id: number;
@@ -142,7 +143,10 @@ export default function ExamplePage() {
 
   return (
     <div style={{ padding: '20px', fontFamily: 'Arial, sans-serif', maxWidth: '1400px', margin: '0 auto' }}>
-      <h1 style={{ marginBottom: '10px' }}>🚀 OpenCart Database API Demo</h1>
+      <h1 style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <Rocket size={22} aria-hidden="true" />
+        OpenCart Database API Demo
+      </h1>
       <p style={{ color: '#666', marginBottom: '30px' }}>
         Interactive demonstration of all available APIs
       </p>
@@ -220,7 +224,10 @@ export default function ExamplePage() {
             color: data.success ? '#155724' : '#721c24',
             border: `1px solid ${data.success ? '#c3e6cb' : '#f5c6cb'}`
           }}>
-            <strong>{data.success ? '✅ Success' : '❌ Error'}</strong>
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {data.success ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
+              {data.success ? 'Success' : 'Error'}
+            </strong>
             {!data.success && `: ${data.error}`}
           </div>
 
@@ -266,7 +273,10 @@ export default function ExamplePage() {
               borderRadius: '5px',
               fontWeight: 'bold'
             }}>
-              📋 View Raw JSON Response
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <ClipboardList size={16} aria-hidden="true" />
+                View Raw JSON Response
+              </span>
             </summary>
             <pre style={{ 
               backgroundColor: '#282c34', 
@@ -682,7 +692,10 @@ function NavigationTree({ categories }: { categories: Category[] }) {
                     borderRadius: '5px',
                     fontSize: '14px'
                   }}>
-                    📁 {sub.name}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Folder size={14} aria-hidden="true" />
+                      {sub.name}
+                    </span>
                   </div>
                 ))}
               </div>
