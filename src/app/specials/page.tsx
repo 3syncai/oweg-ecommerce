@@ -17,6 +17,7 @@ type UIProduct = {
   discount: number;
   limitedDeal?: boolean;
   variant_id?: string;
+  variant_count?: number;
   handle?: string;
   sourceTag?: string;
   inventory_quantity?: number;
@@ -127,6 +128,7 @@ function SpecialsPageContent() {
                     discount={product.discount}
                     limitedDeal={product.limitedDeal}
                     variant_id={product.variant_id}
+                    variant_count={product.variant_count}
                     handle={product.handle}
                     sourceTag="Specials"
                     inventory_quantity={product.inventory_quantity}

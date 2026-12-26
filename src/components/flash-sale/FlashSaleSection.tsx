@@ -135,12 +135,32 @@ const FlashSaleSection: React.FC<{ showImageFallback?: boolean; inStockOnly?: bo
 
   const saleExpired = expiredAt !== null && flashSaleData?.flash_sale?.expires_at === expiredAt
   if (!flashSaleData?.active || !flashSaleData.flash_sale || saleExpired || !flashSaleData.products?.length) {
-    return view === 'all' ? <div className="oweg-container space-y-4 py-10">
-      <h1 className="oweg-title">Flash sale deals</h1>
-      <p role={failed ? 'alert' : 'status'}>{failed ? 'Deals couldn’t load. Please try again.' : 'There are no active in-stock deals right now. Check back soon.'}</p>
-      {failed && <button type="button" className={styles.browse} onClick={() => void fetchFlashSale()}>Try again</button>}
-      <Link href="/" className="underline">Back to shopping</Link>
-    </div> : null
+    if (view !== 'all') return null
+
+    return (
+      <div className="oweg-container">
+        <section className={styles.emptyState} aria-labelledby="flash-sale-title">
+          <div className={styles.emptyArt}>
+            <Image src="/images/flash-sale-empty.webp" alt="" width={480} height={480} unoptimized />
+          </div>
+          <div className={styles.emptyContent}>
+            <h1 id="flash-sale-title"><Zap size={18} aria-hidden /> Flash Sale</h1>
+            <div role={failed ? 'alert' : 'status'}>
+              <h2>{failed ? 'We couldn’t load the deals' : 'No deals right now'}</h2>
+              <p>{failed ? 'Please try again in a moment.' : 'Check back soon for the next flash sale, or explore OWEG Specials.'}</p>
+            </div>
+            <div className={styles.emptyActions}>
+              {failed ? (
+                <button type="button" onClick={() => void fetchFlashSale()}>Try again</button>
+              ) : (
+                <Link href="/specials">Explore Specials <ArrowRight size={18} aria-hidden /></Link>
+              )}
+              <Link href="/">Back to shopping</Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    )
   }
 
   return <FlashSaleShowcase data={flashSaleData} timeRemaining={timeRemaining} showImageFallback={showImageFallback} view={view} />
