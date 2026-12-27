@@ -37,6 +37,7 @@ All commands run in `my-medusa-store`. Use the same revision for the backend, wo
 | OWEG_EXPORT_SITE_URL | Storefront origin. Defaults to https://oweg.in to match the client workbook. |
 | OWEG_SPECIAL_PRICE_LIST_ID | Existing special price list ID. Default pl_1765232034558. |
 | OWEG_EXPORT_CACHE_DIR | Optional writable private folder for the worker thumbnail cache |
+| OWEG_EXPORT_THUMBNAIL_SEED_DIR | Optional private directory of verified thumbnails for immutable cdn.storehippo.com URLs. Each file is a 128px JPEG named after the SHA-256 of the complete URL followed by .jpg. Keep outside the 24-hour cache and refresh when assets change. |
 | OWEG_EXPORT_LOCAL_DIR | Development only. Private absolute directory shared by local API and worker. Set outside all public directories. |
 | OWEG_EXPORT_DATABASE_URL | Development only. Optional PostgreSQL URL on 127.0.0.1 for the export queue and catalogue. Set in the ignored .env.local file alongside OWEG_EXPORT_LOCAL_DIR. |
 

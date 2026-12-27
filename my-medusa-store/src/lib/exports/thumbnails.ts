@@ -6,6 +6,7 @@ import sharp from "sharp"
 import type { ProductRow } from "./catalogue"
 
 const directory = join(process.env.OWEG_EXPORT_CACHE_DIR || tmpdir(), "oweg-export-thumbnails")
+const seedDirectory = process.env.OWEG_EXPORT_THUMBNAIL_SEED_DIR
 const budget = 128 * 1024 * 1024
 const maxDownload = 5 * 1024 * 1024
 const maxAge = 24 * 3600 * 1000
@@ -46,12 +47,24 @@ async function download(url: string) {
 }
 
 async function cachedThumbnail(url: string) {
-  const file = join(directory, createHash("sha256").update(url).digest("hex") + ".jpg")
+  const name = createHash("sha256").update(url).digest("hex") + ".jpg"
+  const file = join(directory, name)
   try {
     const info = await stat(file)
     if (Date.now() - info.mtimeMs < maxAge) return await readFile(file)
   } catch {
     // Cache misses are expected on the first export.
+  }
+  // A verified, URL-keyed thumbnail can serve an immutable CDN asset even
+  // when the origin blocks the worker. Keep the seed outside the managed cache.
+  if (seedDirectory && new URL(url).hostname === "cdn.storehippo.com") {
+    const seed = join(seedDirectory, name)
+    try {
+      const info = await stat(seed)
+      if (info.isFile() && info.size <= 128 * 1024) return await readFile(seed)
+    } catch {
+      // New catalogue images may have no seed yet.
+    }
   }
   const image = await download(url)
   const temp = file + "." + randomUUID() + ".tmp"
