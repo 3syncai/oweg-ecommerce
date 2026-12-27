@@ -1,7 +1,7 @@
 import type { Pool } from "pg"
 import { readCatalogue } from "./catalogue"
 import { productKind, jobMessage, type ExportJob } from "./queue"
-import { cleanupLocalFiles, saveFile } from "./storage"
+import { cleanupLocalFiles, cleanupPublicFiles, saveFile } from "./storage"
 import { productThumbnails, pruneThumbnails } from "./thumbnails"
 import { makeWorkbook } from "./workbook"
 
@@ -59,7 +59,13 @@ export async function runOneExport(pool: Pool) {
 }
 
 export async function cleanupExports(pool: Pool) {
-  await pool.query(`DELETE FROM oweg_export_jobs WHERE completed_at < now() - interval '24 hours'`)
+  const { rows } = await pool.query<{ id: string; attempts: number }>(`
+    SELECT id, attempts FROM oweg_export_jobs WHERE kind=$1 AND completed_at < now() - interval '24 hours'
+    ORDER BY completed_at LIMIT 100`, [productKind])
+  for (const job of rows) {
+    await cleanupPublicFiles(job.id, job.attempts)
+    await pool.query("DELETE FROM oweg_export_jobs WHERE id=$1 AND kind=$2", [job.id, productKind])
+  }
   await pool.query(`DELETE FROM oweg_catalog_changes WHERE changed_at < now() - interval '1 day'`)
   await cleanupLocalFiles()
   await pruneThumbnails()

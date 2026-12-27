@@ -28,7 +28,8 @@ All commands run in `my-medusa-store`. Use the same revision for the backend, wo
 | Setting | Purpose |
 | --- | --- |
 | DATABASE_URL | Same PostgreSQL database as Medusa. Use the existing verified TLS configuration. |
-| OWEG_EXPORT_BUCKET | Separate private S3 bucket for exported reports. Do not use the public catalogue media bucket. |
+| OWEG_EXPORT_BUCKET | Private reports bucket by default. To use the catalogue bucket, set this to the exact value of S3_BUCKET and explicitly enable public links. |
+| OWEG_EXPORT_PUBLIC_LINKS | Set to true on the API and worker only for a public product catalogue. Anyone with the direct S3 URL can download the file without signing in. |
 | S3_REGION or AWS_REGION | Export bucket region |
 | S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY | Existing AWS credentials if set, otherwise use the SDK credential provider chain |
 | S3_BUCKET or AWS_S3_BUCKET | Catalogue bucket used to validate image hosts |
@@ -39,13 +40,15 @@ All commands run in `my-medusa-store`. Use the same revision for the backend, wo
 | OWEG_EXPORT_LOCAL_DIR | Development only. Private absolute directory shared by local API and worker. Set outside all public directories. |
 | OWEG_EXPORT_DATABASE_URL | Development only. Optional PostgreSQL URL on 127.0.0.1 for the export queue and catalogue. Set in the ignored .env.local file alongside OWEG_EXPORT_LOCAL_DIR. |
 
-Production requires a private bucket with public access blocked. Set a lifecycle rule on `product-catalogue/` to expire objects after one day. This covers abandoned uploads as well. Grant the worker PutObject and the signing principal GetObject for this prefix only. Use the platform's existing secret manager and avoid logging signed URLs. The API returns a 60-second link after checking the requesting administrator. The browser downloads directly from S3. Development uses authenticated streaming from the private local directory when no export bucket is configured.
+For a private bucket, block public access and set a one-day lifecycle rule on `product-catalogue/`. Grant the worker PutObject and the signing principal GetObject for this prefix. The API returns a 60-second signed link after checking the requesting administrator. The browser downloads directly from S3. Development uses authenticated streaming from the private local directory when no export bucket is configured.
+
+For public links, verify anonymous GET on a dummy object under `product-catalogue/` and grant the worker PutObject and DeleteObject on that prefix. Only an authorized catalogue admin can request an export or retrieve its link through the API. The resulting direct URL is a shareable snapshot, including listed prices and stock indicators. The worker removes completed public reports after 24 hours on its hourly cleanup cycle. Offline workers, failed deletions and bucket versioning can extend retention. Keep a prefix-specific lifecycle rule if available. Do not use this mode for vendor, order, customer or financial reports.
 
 ### Installation and rollout
 
 1. Install dependencies with `npm ci`. Build the backend with `npm run build` and the standalone dashboard with `npm run build:admin` in their respective build environments.
 2. Run `npm run export:install` once against the intended database using a migration role. The install transaction creates the export tables and statement-level invalidation triggers. The role must be able to add triggers on the catalogue tables. Normal HTTP handlers never execute DDL. The install takes short table locks with a three-second lock timeout. Retry during a quiet period if it times out.
-3. Configure private storage and run the compiled worker independently of the API, for example `pm2 start scripts/export-worker.cjs --name oweg-export-worker --time`. Start with one instance. The worker reads the same environment as Medusa and uses a separate three-connection pool. The lane lock prevents two instances from generating the same catalogue concurrently.
+3. Configure storage and run the compiled worker independently of the API, for example `pm2 start scripts/export-worker.cjs --name oweg-export-worker --time`. Start with one instance. The worker reads the same environment as Medusa and uses a separate three-connection pool. The lane lock prevents two instances from generating the same catalogue concurrently.
 4. Release the API and dashboard after the worker is healthy. Check the Products toolbar, one filtered export and a second download of the same data. Verify permissions with a catalogue admin and an unrelated role. Confirm the signed link expires and the bucket denies public reads.
 
 For local testing, set OWEG_EXPORT_DATABASE_URL and OWEG_EXPORT_LOCAL_DIR in .env.local and restart Medusa. The API and worker use the same local export database. The worker's --dev flag requires loopback PostgreSQL and a private local directory. Run `npm run export:install -- --dev`, then `npm run export:worker -- --dev`. The local database needs the catalogue tables and data before installation. A snapshot is static. The Products list and Admin login still use Medusa's DATABASE_URL, so filters and prices may differ if the two databases contain different data. Use the same local database for both when testing filters or stock changes. After changing the dashboard patch, restart the local admin development server to load the rebuilt bundle.
@@ -64,7 +67,7 @@ For local testing, set OWEG_EXPORT_DATABASE_URL and OWEG_EXPORT_LOCAL_DIR in .en
 
 Use the PM2 account that runs medusa-api. Confirm its working directory with `pm2 describe medusa-api`. The commands below assume the checkout is /var/www/oweg/oweg-ecommerce and PM2 starts Medusa from my-medusa-store. Use the same database as the running API. The worker reads .env.local before .env, so verify the effective settings privately before installing. Keep production credentials out of Git and Vercel.
 
-1. Create a dedicated private S3 bucket in the configured S3_REGION. Enable Block Public Access and set a lifecycle expiry of one day for product-catalogue/. Grant the worker s3:PutObject and the API signer s3:GetObject on that prefix only. Place OWEG_EXPORT_BUCKET and OWEG_EXPORT_SITE_URL=https://oweg.in in the Hostinger backend environment. Keep the existing catalogue S3_BUCKET. If needed set OWEG_EXPORT_IMAGE_HOSTS to the exact public media hostnames.
+1. Choose the private or public storage setup above. Put OWEG_EXPORT_BUCKET and OWEG_EXPORT_SITE_URL=https://oweg.in in the Hostinger backend environment. For public catalogue links set OWEG_EXPORT_PUBLIC_LINKS=true on both processes and use the existing S3_BUCKET value for OWEG_EXPORT_BUCKET. If needed set OWEG_EXPORT_IMAGE_HOSTS to the exact public media hostnames.
 2. Check that the checkout is clean, that the expected PR is merged and that the production database has a recent backup. Run the following commands in order during a quiet period. Stop on error.
 
 ```bash

@@ -8,12 +8,44 @@ import { makeWorkbook } from "../workbook"
 import { allowedImage } from "../thumbnails"
 import { canAccessAdminApi, canServiceKeyAccess } from "../../admin-access/policy"
 import type { AdminAccess } from "../../../shared/admin-access"
+import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3"
 
 const offer: Offer = {
   id: "p1", canonical: "p1", title: "Kettle", handle: "kettle", brand: "OWEG",
   sku: "001", variant: "v1", catalog_skus: null, stock: 2, managed: true,
   backorder: false, mrp: 1000, selling: 800, image: "https://giftvision.in/item.jpg",
 }
+
+test("shared catalogue storage requires opt-in and only cleans up report keys", async t => {
+  const previous = process.env
+  const modulePath = require.resolve("../storage")
+  t.after(() => {
+    process.env = previous
+    delete require.cache[modulePath]
+  })
+  process.env = { NODE_ENV: "production", S3_BUCKET: "catalogue-media",
+    S3_REGION: "ap-south-1", OWEG_EXPORT_BUCKET: "catalogue-media" }
+  const loadStorage = () => {
+    delete require.cache[modulePath]
+    return require("../storage") as typeof import("../storage")
+  }
+  assert.equal(loadStorage().storageConfigured(), false)
+  process.env.OWEG_EXPORT_PUBLIC_LINKS = "true"
+  const storage = loadStorage()
+  const id = "8fa3bb53-81d4-45cb-8bb6-45a3b9da004d"
+  const key = `product-catalogue/${id}-1.xlsx`
+  assert.equal((await storage.downloadFile(key)).url, `https://catalogue-media.s3.ap-south-1.amazonaws.com/${key}`)
+  await assert.rejects(storage.downloadFile("product-catalogue/../image.jpg"))
+  const deleted: string[] = []
+  t.mock.method(S3Client.prototype, "send", async (command: DeleteObjectCommand) => {
+    assert.ok(command instanceof DeleteObjectCommand)
+    assert.equal(command.input.Bucket, "catalogue-media")
+    deleted.push(command.input.Key!)
+  })
+  await storage.cleanupPublicFiles(id, 1)
+  await assert.rejects(storage.cleanupPublicFiles("../media", 1))
+  assert.deepEqual(deleted, [key])
+})
 
 test("shared public SKUs select the lowest available seller and preserve the correct image and variant", () => {
   const offers: Offer[] = [

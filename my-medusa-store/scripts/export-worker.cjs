@@ -40,7 +40,7 @@ async function main() {
       return
     }
     const { storageConfigured } = require(path.join(directory, "storage"))
-    if (!storageConfigured()) throw new Error("Private export storage is not configured")
+    if (!storageConfigured()) throw new Error("Export storage is not configured")
     const { runOneExport, cleanupExports } = require(path.join(directory, "worker"))
     let stopping = false
     let cleanupAt = 0
