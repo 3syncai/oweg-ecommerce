@@ -143,6 +143,10 @@ const nextConfig: NextConfig = {
         headers: getSecurityHeaders(),
       },
       {
+        source: "/product-thumbnails/v1/:filename",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/images/mobile-categories/v1/:filename",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },

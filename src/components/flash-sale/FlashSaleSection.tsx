@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState, useRef } from 'react'
 import Image from 'next/image'
+import { ProductThumbnail } from '@/components/modules/ProductThumbnail'
 import Link from 'next/link'
 import { ProductLink } from '@/components/modules/ProductLink'
 import { ChevronLeft, ChevronRight, Zap, ArrowRight } from 'lucide-react'
@@ -275,7 +276,7 @@ function FlashSaleProductCard({ product, showImageFallback }: { product: FlashSa
         <ProductLink href={productHref} prefetch={false} className={styles.imageLink} aria-label={product.title}>
           {showImageFallback && failedImage === imageUrl ? (
             <div className={styles.fallback} role="img" aria-label={`${product.title}: image unavailable`}><ImageOff size={26} /><span>Image unavailable</span></div>
-          ) : <Image src={imageUrl} alt={product.title} fill className={styles.image} sizes="(max-width: 639px) 160px, 190px" onError={showImageFallback ? () => setFailedImage(imageUrl) : undefined} />}
+          ) : <ProductThumbnail src={imageUrl} alt={product.title} className={styles.image} sizes="(max-width: 639px) 160px, 190px" onError={showImageFallback ? () => setFailedImage(imageUrl) : undefined} />}
         </ProductLink>
         <span className={styles.deal}>Deal</span>
         <WishlistHeartButton productId={product.id} name={product.title} size={18} saved={isWishlisted} className={styles.wishlist} />

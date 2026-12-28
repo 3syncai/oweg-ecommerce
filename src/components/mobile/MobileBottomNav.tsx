@@ -267,17 +267,6 @@ export default function MobileBottomNav() {
     setCategoryOpen(true);
   }), []);
 
-  // Prefetch key routes/data so bottom nav taps feel instant
-  useEffect(() => {
-    router.prefetch("/account");
-    router.prefetch("/account/orders");
-    router.prefetch("/wishlist");
-    router.prefetch("/");
-    router.prefetch("/vendor-portal");
-    router.prefetch("/login");
-    router.prefetch("/signup");
-  }, [router]);
-
   const filteredCategories = useMemo(() => {
     const term = categorySearch.trim().toLowerCase();
     if (selectedSubcategory || !term) return categories;
@@ -488,9 +477,7 @@ export default function MobileBottomNav() {
                   if (item.key === "wishlist") prefetchWishlist();
                 }}
                 onFocus={() => {
-                  if (item.key === "wishlist") {
-                    void router.prefetch("/wishlist");
-                  }
+                  if (item.href && !active) void router.prefetch(item.href);
                 }}
                 onClick={(e) => {
                   e.preventDefault();
