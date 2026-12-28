@@ -31,7 +31,10 @@ describe("vendor cashback", () => {
       delivered_at: "2026-10-19T10:00:00Z", unlock_at: null,
     }
     const rows = buildVendorLedgerRowsFromEarning(earning, input.rates, TAX_RATES)
-    const original = buildVendorLedgerRowsFromEarning({ ...earning, cashback_amount: 0 }, input.rates, TAX_RATES)
+    const original = buildVendorLedgerRowsFromEarning(
+      { ...earning, taxable_amount: 980, cashback_amount: 0 }, input.rates, TAX_RATES
+    )
+    expect(rows[0].taxable_amount).toBe(980)
     expect(rows[0].cashback_amount).toBe(20)
     expect(applyRunningLedgerBalance(rows)[0].balance_amount)
       .toBeCloseTo(applyRunningLedgerBalance(original)[0].balance_amount + 20)

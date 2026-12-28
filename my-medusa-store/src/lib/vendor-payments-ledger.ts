@@ -11,11 +11,13 @@ import {
   getMarketplaceTaxRates,
 } from "./vendor-marketplace-tax"
 import {
+  backfillVendorEarnings,
   ensureVendorCancelledOrderLedgerRows,
   formatOrderFallback,
   getVendorEarningsSummary,
   repairClaimCreditsWithoutCommission,
   recomputeUnpaidVendorLedger,
+  saleFeeBase,
   settlementFromLedger,
   syncVendorEarningsStatuses,
   type VendorPaymentsView,
@@ -256,7 +258,7 @@ export function buildVendorLedgerRowsFromEarning(
 
   let saleLedger = calculateVendorLedgerSettlement({
     category: "sale",
-    item_price: itemPrice,
+    item_price: saleFeeBase(itemPrice, Math.max(0, Number(row.cashback_amount) || 0)),
     logistic_fee: logisticFee,
     customer_shipping_total: customerShippingTotal,
     cashback_amount: row.cashback_amount,
@@ -438,6 +440,7 @@ export async function buildVendorPaymentsView(
   vendorId: string,
   pool: Pool
 ): Promise<VendorPaymentsView> {
+  await backfillVendorEarnings(vendorId, pool)
   await syncVendorEarningsStatuses(pool)
   await repairClaimCreditsWithoutCommission(vendorId, pool)
   await ensureVendorCancelledOrderLedgerRows(vendorId, pool)
@@ -543,6 +546,16 @@ export async function buildVendorPaymentsView(
           END
           WHERE vel.vendor_id = $1
             AND vel.delivered_at IS NOT NULL
+            -- Hide stale visibility-only cancellations, retaining booked debits and paid history.
+            AND NOT (
+              vel.order_id LIKE 'cancel-fee:%'
+              AND o.deleted_at IS NOT NULL
+              AND vel.status = 'CREDITED'
+              AND COALESCE(vel.net_amount, 0) = 0
+              AND COALESCE(vel.taxable_amount, 0) = 0
+              AND COALESCE(vel.logistic_fee, 0) = 0
+              AND COALESCE(vel.cancellation_fee, 0) = 0
+            )
           ORDER BY vel.delivered_at ASC, vel.updated_at ASC
         `,
         [vendorId]
