@@ -54,6 +54,7 @@ const showcase = load('src/components/flash-sale/FlashSaleSection.tsx', {
   '@/lib/flash-sale-display':display,
   'next/link':({children,href,...props})=>React.createElement('a',{...props,href,prefetch:undefined},children),
   'next/image':({src,alt})=>React.createElement('img',{src,alt}),
+  '@/components/modules/ProductThumbnail':{ProductThumbnail:({src,alt})=>React.createElement('img',{src,alt})},
   '@/contexts/AuthProvider':{useAuth:()=>({customer:null})},
   '@/components/ui/WishlistHeartButton':{WishlistHeartButton:()=>null},
   '@/components/modules/RailEdgeArrows':{RailEdgeArrows:()=>null},
