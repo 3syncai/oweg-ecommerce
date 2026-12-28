@@ -17,7 +17,77 @@
 .toolbar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
 .toolbar h1 { font-size: 27px; font-weight: 600; line-height: 1.35; letter-spacing: -.6px; }
 .toolbar p { font-size: 12px; line-height: 1.7; color: #718066; margin-top: 8px; }
-.filterButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid #d9e3cf; border-radius: 10px; background: #fff; color: #4e6b39; font-size: 12px; font-weight: 600; }
+.toolbarControls { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.filterButton,
+.sortButton:global([data-slot="select-trigger"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 15px;
+  border: 1px solid #cdddc9;
+  border-radius: 13px;
+  background: #fff;
+  color: #174337;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: 0 2px 4px #183c2410;
+}
+.filterButton {
+  justify-content: center;
+  flex-shrink: 0;
+  background: #155344;
+  border-color: #155344;
+  color: #fff;
+}
+.filterButton[aria-expanded="true"] { background: #103e32; }
+.filterCount {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: #d9f5b6;
+  color: #153c2a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.sortButton:global([data-slot="select-trigger"]) {
+  width: 208px;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.sortButton > svg:last-child { margin-left: auto; opacity: 1; }
+.sortButton:global([data-state="open"]) { border-color: #60964c; background: #f4f9ef; }
+.sortButton:focus-visible { outline: 2px solid #477e31; outline-offset: 3px; box-shadow: none; }
+.sortMenu:global([data-slot="select-content"]) {
+  z-index: 600;
+  width: max(214px, var(--radix-select-trigger-width));
+  max-width: calc(100vw - 24px);
+  border: 1px solid #d9e6d4;
+  border-radius: 15px;
+  box-shadow: 0 10px 32px #153e2726;
+}
+.sortMenu :global([data-radix-select-viewport]) { height: auto; padding: 5px; }
+.sortOption:global([data-slot="select-item"]) {
+  min-height: 44px;
+  border-radius: 10px;
+  padding-left: 12px;
+  color: #23473a;
+  cursor: pointer;
+  font-size: 14px;
+}
+.sortOption[data-state="checked"] { background: #eaf5e3; color: #215d30; font-weight: 650; }
+.sortOption[data-highlighted] { background: #f0f6eb; }
+.sortOption[data-state="checked"][data-highlighted] { background: #ddf0d3; }
+@media (hover: hover) {
+  .filterButton:hover { background: #103e32; }
+  .sortButton:hover { border-color: #8bb679; background: #f8fbf5; }
+}
 .mobileFilterToggle { display: none; }
 .filterBody { display: block; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
@@ -97,7 +167,10 @@
   .journey i { width: 8px; }
   .productGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .toolbar { gap: 12px; }
-  .filterButton { padding: 9px 12px; font-size: 11px; }
+  .filterButton, .sortButton:global([data-slot="select-trigger"]) {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
   .searchCard h3 { font-size: 12px; }
   .searchCard :global(.p-3\.5) { padding: 12px; }
   .searchCard :global(.items-baseline) { flex-wrap: wrap; gap: 4px 8px; }
@@ -110,6 +183,15 @@
   .checkoutCard { padding: 18px; gap: 16px; }
   .checkoutCard h2 { font-size: 16px; }
   .mobilePayBar { display: block; position: fixed; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); z-index: 500; border-top: 1px solid #dfe6d6; background: #fff; box-shadow: 0 -4px 24px #34452712; }
+}
+@media (max-width: 639px) {
+  .toolbarControls { width: 100%; gap: 8px; }
+  .toolbarControls .sortButton:global([data-slot="select-trigger"]) { flex: 1; }
+}
+@media (max-width: 359px) {
+  .filterButton, .sortButton:global([data-slot="select-trigger"]) { gap: 5px; padding-inline: 9px; }
+  .toolbarControls .sortButton > svg:first-child { display: none; }
+  .filterButton:has(.filterCount) > svg { display: none; }
 }
 @media (min-width: 1024px) { .categoryFilterButton { display: none; } }
 @media (min-width: 768px) {
