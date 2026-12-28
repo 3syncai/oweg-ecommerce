@@ -13,6 +13,9 @@
     "medusa"
   ],
   "scripts": {
+    "thumbnails:build": "tsc --target ES2021 --module Node16 --esModuleInterop --skipLibCheck --strictNullChecks --outDir .medusa/thumbnail-worker src/lib/product-thumbnails.ts src/lib/s3-access.ts",
+    "thumbnails:worker": "node scripts/product-thumbnail-worker.cjs",
+    "test:thumbnails": "node --test --require ts-node/register/transpile-only src/lib/product-thumbnails.test.ts",
     "export:worker": "node scripts/export-worker.cjs",
     "export:install": "node scripts/export-worker.cjs --install",
     "test:exports": "node --test --require ts-node/register/transpile-only src/lib/exports/__tests__/*.test.ts",

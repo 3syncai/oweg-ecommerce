@@ -20,7 +20,7 @@ function readS3Env(): S3Env | null {
 let cachedClient: S3Client | null = null
 let cachedClientKey = ""
 
-function getS3Client(): { client: S3Client; bucket: string; region: string } | null {
+export function getS3Client(): { client: S3Client; bucket: string; region: string } | null {
   const env = readS3Env()
   if (!env) return null
   const key = `${env.region}:${env.bucket}:${env.accessKeyId}`

@@ -3,7 +3,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { ProductThumbnail } from "./ProductThumbnail";
 import { ProductLink } from "./ProductLink";
 import { ImageOff, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -99,7 +99,13 @@ export function ProductCard({
               <span>Image unavailable</span>
             </div>
           ) : (
-            <Image src={image} alt={name} fill className={`${styles.image} ${isOutOfStock ? styles.unavailable : ""}`} sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 20vw" onError={showImageFallback ? () => setFailedImage(image) : undefined} />
+            <ProductThumbnail
+              src={image}
+              alt={name}
+              className={`${styles.image} ${isOutOfStock ? styles.unavailable : ""}`}
+              sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 20vw"
+              onError={showImageFallback ? () => setFailedImage(image) : undefined}
+            />
           )}
           {isOutOfStock && <span className={styles.stockBadge}>Out of stock</span>}
         </ProductLink>
