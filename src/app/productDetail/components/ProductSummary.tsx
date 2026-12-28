@@ -5,6 +5,7 @@ import { GitCompare, Heart, Loader2, Minus, Plus, Share2, ShoppingCart } from 'l
 import type { DetailedProduct as DetailedProductType } from '@/lib/medusa'
 import { isVariantPurchasable, resolveColorImageUrls } from '@/lib/medusa'
 import { flashSaleTitle } from '@/lib/flash-sale-display'
+import { displayOptionValues } from '@/lib/product-variant-selection'
 import { FlashSaleBadge } from '@/components/flash-sale/FlashSaleBadge'
 import type { FlashSaleInfo } from '@/hooks/useFlashSale'
 import styles from '../ProductDetail.module.css'
@@ -314,7 +315,7 @@ const ProductSummary = ({
                 </div>
               ) : (
               <div className="flex flex-wrap gap-2">
-                {option.values.map((value) => {
+                {displayOptionValues(option).map((value) => {
                   const isSelected = selectedOptions[option.title] === value
                   const isAvailable = isOptionValueAvailable(
                     product,

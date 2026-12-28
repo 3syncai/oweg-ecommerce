@@ -216,11 +216,13 @@ export function CategoryPageClient({
                   )}
                 </p>
               </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <div className={styles.toolbarControls}>
                 <button type="button" onClick={() => setDraftFilters(filters)}
                   className={`${styles.filterButton} ${styles.categoryFilterButton}`}
                   aria-haspopup="dialog" aria-expanded={draftFilters !== null}>
-                  <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeCount > 0 ? ` (${activeCount})` : ""}
+                  <SlidersHorizontal size={17} aria-hidden="true" />
+                  Filters
+                  {activeCount > 0 && <span className={styles.filterCount}>{activeCount}</span>}
                 </button>
                 <ProductSortSelect value={sortUnavailable ? "default" : sort}
                   onChange={changeSort} defaultLabel="Newest arrivals" priceSortAvailable={!sortUnavailable} />
