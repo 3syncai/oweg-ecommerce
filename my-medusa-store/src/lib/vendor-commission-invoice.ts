@@ -575,6 +575,17 @@ export async function buildVendorCommissionInvoice(
         AND vel.delivered_at IS NOT NULL
         AND vel.status NOT IN ('ON_HOLD')
         AND vel.order_id NOT LIKE 'claim:%'
+        -- Visibility-only cancellations belong in order history, not on a commission invoice.
+        AND NOT (
+          vel.order_id LIKE 'cancel-fee:%'
+          AND COALESCE(vel.net_amount, 0) = 0
+          AND COALESCE(vel.gross_amount, 0) = 0
+          AND COALESCE(vel.taxable_amount, 0) = 0
+          AND COALESCE(vel.commission_amount, 0) = 0
+          AND COALESCE(vel.logistic_fee, 0) = 0
+          AND COALESCE(vel.return_fee, 0) = 0
+          AND COALESCE(vel.cancellation_fee, 0) = 0
+        )
         ${dateFilter}
       ORDER BY vel.delivered_at DESC, vel.updated_at DESC
     `,
