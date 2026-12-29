@@ -98,16 +98,6 @@
 
 .categoryRail { position: relative; }
 .productRail { position: relative; --rail-edge-inset: calc(4px - var(--oweg-gutter)); }
-.cardPlaceholder {
-  height: 156px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-@media (max-width: 380px) {
-  .cardPlaceholder { height: 149px; }
-}
 .categoryGrid { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(96px, 8.3vw, 114px); gap: .75rem; justify-content: space-between; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 4px 2px 8px; scrollbar-width: none; }
 .categoryGrid::-webkit-scrollbar { display: none; }
 .categoryGrid:focus-visible { outline: 2px solid #5b8b35; outline-offset: 3px; }

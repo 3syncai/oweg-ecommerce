@@ -365,15 +365,17 @@ const Header: React.FC = () => {
   }, []);
 
   React.useEffect(() => {
-    if (isMobile || !navCategories.length) return;
+    if (!navCategories.length) return;
     prefetchMegaMenuBannersForCategories(navCategories, 1);
-  }, [isMobile, navCategories]);
+  }, [navCategories]);
 
-  React.useLayoutEffect(() => {
+  React.useEffect(() => {
     const headerEl = headerRootRef.current;
     if (!headerEl) return;
 
     const syncHeaderHeight = () => {
+      // Force layout so safe-area / --oweg-sat padding is included before measure.
+      void headerEl.offsetHeight;
       const rect = headerEl.getBoundingClientRect();
       // scrollHeight includes overflow:visible children (e.g. location row past
       // max-height on mobileSearchChrome) that still paint over the hero.
@@ -384,10 +386,7 @@ const Header: React.FC = () => {
       // Always match the visual header. Keeping the expanded height while chrome
       // is hidden left an empty gap where the category row used to be.
       const base = height > 0 ? height : expandedHeaderHeightRef.current;
-      const value = `${base}px`;
-      if (document.documentElement.style.getPropertyValue("--app-header-height") !== value) {
-        document.documentElement.style.setProperty("--app-header-height", value);
-      }
+      document.documentElement.style.setProperty("--app-header-height", `${base}px`);
     };
 
     syncHeaderHeight();
@@ -675,7 +674,7 @@ const Header: React.FC = () => {
     }
   }, [cartCount, cartPreviewOpen, fetchCartPreview]);
 
-  React.useLayoutEffect(() => {
+  React.useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
     const update = () => {
       setIsMobile(mq.matches);
@@ -1469,9 +1468,9 @@ const Header: React.FC = () => {
             <div className={navStyles.topBarInner}>
               {oweg10Visible && <p className={navStyles.offer}><Tag size={15} aria-hidden /><span>Get 10% Extra off! - Use Code <strong>OWEG10</strong></span></p>}
               <nav className={navStyles.utilityLinks} aria-label="Shopping help">
-                <Link href="/shipping-policy" prefetch={false}><Truck size={16} aria-hidden /><span>Free shipping on orders ₹{FREE_SHIPPING_THRESHOLD_RUPEES}+</span></Link>
-                <Link href="/account/orders" prefetch={false}><PackageCheck size={16} aria-hidden /><span>Track Order</span></Link>
-                <Link href="/contact" prefetch={false}><CircleHelp size={16} aria-hidden /><span>Help &amp; Support</span></Link>
+                <Link href="/shipping-policy"><Truck size={16} aria-hidden /><span>Free shipping on orders ₹{FREE_SHIPPING_THRESHOLD_RUPEES}+</span></Link>
+                <Link href="/account/orders"><PackageCheck size={16} aria-hidden /><span>Track Order</span></Link>
+                <Link href="/contact"><CircleHelp size={16} aria-hidden /><span>Help &amp; Support</span></Link>
               </nav>
             </div>
           </div>
@@ -1700,7 +1699,7 @@ const Header: React.FC = () => {
                 )}
 
                 {/* Orders */}
-                <Link href="/account/orders" prefetch={false} className={`${navStyles.actionLink} hidden lg:flex`}>
+                <Link href="/account/orders" className={`${navStyles.actionLink} hidden lg:flex`}>
                   <OrderIcon className="w-5 h-5 text-header-text shrink-0" />
                   <span className={navStyles.actionLabel}>Orders</span>
                 </Link>
@@ -1723,7 +1722,7 @@ const Header: React.FC = () => {
                     cartPreviewTimer.current = setTimeout(() => setCartPreviewOpen(false), 300);
                   }}
                 >
-                  <Link href="/cart" prefetch={false} data-cart-target className={navStyles.actionLink}>
+                  <Link href="/cart" data-cart-target className={navStyles.actionLink}>
                     <div className="relative shrink-0">
                       <CartIcon className="w-6 h-6 text-header-text" count={cartCount} />
                     </div>
@@ -1840,7 +1839,7 @@ const Header: React.FC = () => {
               <div className="py-1 relative" data-nav-scroll>
                 {/* Compact department bar; the full catalog stays in All departments. */}
                 {navCatsLoading ? (
-                  <div className="flex min-h-[46px] items-center text-sm text-gray-500">Loading categories...</div>
+                  <div className="py-3 text-sm text-gray-500">Loading categories...</div>
                 ) : desktopGridItems.length > 0 ? (
                   <div className="w-full">
                     <div
@@ -1903,7 +1902,6 @@ const Header: React.FC = () => {
                           >
                             <CategoryLink
                               href={categoryHref}
-                              prefetch={false}
                               ref={(el: HTMLAnchorElement | null) => { triggersRef.current[cat.id] = el; }}
                               className={navStyles.categoryLink}
                               data-active={categoryActive || activeCategoryId === cat.id}

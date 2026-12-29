@@ -113,16 +113,18 @@ export default function FeaturedProductsRow({ title, products, nextCursor }: {
               <ShoppingBag size={25} aria-hidden="true" />
               <h2 id={headingId} className={styles.title}>{title}</h2>
             </div>
-            <div className={styles.controls} data-visible={edges.previous || edges.next}>
-              <button type="button" aria-controls={trackId} aria-label="Previous featured products"
-                disabled={!edges.previous} onClick={() => move(-1)}>
-                <ChevronLeft size={19} aria-hidden="true" />
-              </button>
-              <button type="button" aria-controls={trackId} aria-label="Next featured products"
-                disabled={!edges.next} onClick={() => move(1)}>
-                <ChevronRight size={19} aria-hidden="true" />
-              </button>
-            </div>
+            {(edges.previous || edges.next) && (
+              <div className={styles.controls}>
+                <button type="button" aria-controls={trackId} aria-label="Previous featured products"
+                  disabled={!edges.previous} onClick={() => move(-1)}>
+                  <ChevronLeft size={19} aria-hidden="true" />
+                </button>
+                <button type="button" aria-controls={trackId} aria-label="Next featured products"
+                  disabled={!edges.next} onClick={() => move(1)}>
+                  <ChevronRight size={19} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
           <ul id={trackId} ref={trackRef} className={styles.track} aria-labelledby={headingId} tabIndex={0} aria-busy={loading}>
             {cards.map((product, index) => (

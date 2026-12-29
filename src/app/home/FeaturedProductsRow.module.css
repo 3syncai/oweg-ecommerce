@@ -47,7 +47,6 @@
 }
 
 .controls { display: flex; flex-shrink: 0; gap: 6px; }
-.controls[data-visible="false"] { visibility: hidden; }
 .controls button {
   display: grid;
   width: 44px;
