@@ -34,30 +34,6 @@ type UIProduct = {
   inventory_quantity?: number;
 };
 
-// Keep the space for each rail while deferring card subscriptions and image requests.
-function useNearbyRail(defer: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [nearby, setNearby] = useState(!defer);
-
-  useEffect(() => {
-    if (nearby || !ref.current) return;
-    if (!window.IntersectionObserver) {
-      setNearby(true);
-      return;
-    }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        setNearby(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: '650px 0px' });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [nearby]);
-
-  return { ref, nearby };
-}
-
 // Product Carousel Component
 function ProductCarousel({
   title,
@@ -65,17 +41,14 @@ function ProductCarousel({
   sourceTag,
   href,
   loading,
-  defer = false,
 }: {
   title: string;
   products: UIProduct[];
   sourceTag?: string;
   href?: string;
   loading?: boolean;
-  defer?: boolean;
 }) {
-  const { ref: scrollRef, nearby } = useNearbyRail(defer);
-  const pending = loading || !nearby;
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: 'left' | 'right') => {
     const node = scrollRef.current;
@@ -88,13 +61,13 @@ function ProductCarousel({
     });
   };
 
-  const skeletonCards = pending && Array.from({ length: products.length || 8 }).map((_, idx) => (
+  const skeletonCards = Array.from({ length: 8 }).map((_, idx) => (
     <div
       key={`loader-${idx}`}
       className="oweg-rail-item oweg-surface-card overflow-hidden animate-pulse"
     >
-      <div className="aspect-[1.15] bg-[var(--oweg-surface-subtle)]" />
-      <div className={styles.cardPlaceholder}>
+      <div className="aspect-square bg-[var(--oweg-surface-subtle)]" />
+      <div className="p-3 sm:p-4 space-y-2.5">
         <div className="h-3.5 w-2/3 bg-gray-200 rounded" />
         <div className="h-3 w-1/2 bg-gray-200 rounded" />
         <div className="h-4 w-full bg-gray-200 rounded" />
@@ -111,7 +84,7 @@ function ProductCarousel({
             <h2 className="oweg-title">{title}</h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {href && <CategoryLink href={href} prefetch={false} className={styles.viewAll}>View all <ArrowUpRight size={14} /></CategoryLink>}
+            {href && <CategoryLink href={href} className={styles.viewAll}>View all <ArrowUpRight size={14} /></CategoryLink>}
             <button
               type="button"
               onClick={() => scroll('left')}
@@ -136,9 +109,8 @@ function ProductCarousel({
             className="oweg-rail oweg-rail-bleed scrollbar-hidden"
             role="region"
             aria-label={`${title} product carousel`}
-            aria-busy={pending}
           >
-            {pending
+            {loading
               ? skeletonCards
               : [...products]
                   .sort((a, b) => {
@@ -170,7 +142,7 @@ function ProductCarousel({
                     </div>
                   ))}
           </div>
-          {!pending && <RailEdgeArrows trackRef={scrollRef} label={title} mobileOnly />}
+          {!loading && <RailEdgeArrows trackRef={scrollRef} label={title} mobileOnly />}
         </div>
       </div>
     </section>
@@ -241,7 +213,6 @@ function BannerTile({
   return (
     <CategoryLink
       href={href}
-      prefetch={false}
       aria-label={alt}
       className={tileClass}
       style={{ aspectRatio: ratio }}
@@ -281,7 +252,7 @@ function HeroDot({
 
 function HeroBanner() {
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [firstSlideLoaded, setFirstSlideLoaded] = useState(false);
+  const [heroReady, setHeroReady] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -351,13 +322,16 @@ function HeroBanner() {
     >
       {/* Each viewport uses its own WebP composition within the same responsive stage. */}
       <div className={`${styles.heroStage} relative w-full`}>
+        {!heroReady && (
+          <div className="absolute inset-0 z-10 bg-gradient-to-r from-gray-100 via-gray-50 to-gray-100 animate-pulse" />
+        )}
         {HERO_SLIDES.map((slide, idx) => {
           const dist = Math.min(
             Math.abs(idx - currentSlide),
             HERO_SLIDES.length - Math.abs(idx - currentSlide)
           );
+          if (dist > 1) return null;
           const isActive = idx === currentSlide;
-          if (dist > 1 || (!firstSlideLoaded && !isActive)) return null;
           return (
             <div
               key={slide.src}
@@ -366,7 +340,7 @@ function HeroBanner() {
               }`}
               aria-hidden={!isActive}
             >
-              <CategoryLink href={slide.href} prefetch={false} aria-label={slide.label} tabIndex={isActive ? 0 : -1} className="absolute inset-0 block">
+              <CategoryLink href={slide.href} aria-label={slide.label} tabIndex={isActive ? 0 : -1} className="absolute inset-0 block">
                 <picture>
                   <source media="(max-width: 767px)" srcSet={slide.mobileSrc} />
                   <Image
@@ -374,10 +348,9 @@ function HeroBanner() {
                     alt={slide.label}
                     fill
                     unoptimized
-                    loading={isActive ? 'eager' : 'lazy'}
-                    fetchPriority={isActive ? 'high' : 'low'}
-                    onLoad={isActive ? () => setFirstSlideLoaded(true) : undefined}
-                    onError={isActive ? () => setFirstSlideLoaded(true) : undefined}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={idx === 0 ? 'high' : 'auto'}
+                    onLoad={() => setHeroReady(true)}
                     className="object-contain object-top"
                     sizes="100vw"
                   />
@@ -535,7 +508,7 @@ export default function HomePage({
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const { ref: brandRailRef, nearby: brandsNearby } = useNearbyRail(true);
+  const brandRailRef = useRef<HTMLDivElement>(null);
 
   const homeFeedQuery = useQuery({
     queryKey: ['home-feed'],
@@ -655,7 +628,6 @@ export default function HomePage({
 
   const brandCollectionsQuery = useQuery({
     queryKey: ['home-featured-brands'],
-    enabled: brandsNearby,
     queryFn: async () => {
       const res = await fetch('/api/medusa/featured-brands', { cache: 'no-store' });
       if (!res.ok) throw new Error('Unable to load featured brands');
@@ -670,7 +642,6 @@ export default function HomePage({
     staleTime: 1000 * 60,
   });
   const brandCollections = brandCollectionsQuery.data ?? [];
-  const brandsPending = brandCollectionsQuery.isPending;
 
   const loading =
     sectionsToRender.some((section) => section.loading) ||
@@ -783,7 +754,6 @@ export default function HomePage({
                   </div>
                   <Link
                     href="/login"
-                    prefetch={false}
                     className={`oweg-tap ${styles.primaryLink}`}
                   >
                     Sign in
@@ -810,7 +780,6 @@ export default function HomePage({
               sourceTag={section.sourceTag}
               href={section.href}
               loading={section.loading}
-              defer={idx > 0}
             />
             {idx === 1 && <PromoBanners />}
             {idx === 3 && (
@@ -846,11 +815,26 @@ export default function HomePage({
             products={spotlightSection.products}
             sourceTag={spotlightSection.sourceTag}
             href={spotlightSection.href}
-            defer
           />
         ) : null}
 
-        {(brandsPending || brandCollections.length > 0) && (
+        {brandCollectionsQuery.isLoading ? (
+          <section className={`oweg-section-tight ${styles.brands}`}>
+            <div className="oweg-container">
+              <div className="oweg-section-head">
+                <h2 className="oweg-title">Top brands we carry</h2>
+              </div>
+              <div className="oweg-rail oweg-rail-bleed scrollbar-hidden">
+                {Array.from({ length: 8 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-24 w-[150px] animate-pulse rounded-[var(--oweg-radius-lg)] border border-[var(--oweg-border)] bg-[var(--oweg-surface-subtle)] sm:w-[170px]"
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : brandCollections.length > 0 ? (
           <section className={`oweg-section-tight ${styles.brands}`}>
             <div className="oweg-container">
               <div className="oweg-section-head">
@@ -860,13 +844,8 @@ export default function HomePage({
                 </div>
               </div>
               <div className={styles.productRail}>
-                <div ref={brandRailRef} className="oweg-rail oweg-rail-bleed scrollbar-hidden" role="region" aria-label="Top brands" aria-busy={brandsPending}>
-                  {brandsPending ? Array.from({ length: 8 }, (_, idx) => (
-                    <div
-                      key={idx}
-                      className="h-24 w-[150px] animate-pulse rounded-[var(--oweg-radius-lg)] border border-[var(--oweg-border)] bg-[var(--oweg-surface-subtle)] sm:w-[170px]"
-                    />
-                  )) : brandCollections.map((brand) => {
+                <div ref={brandRailRef} className="oweg-rail oweg-rail-bleed scrollbar-hidden" role="region" aria-label="Top brands">
+                  {brandCollections.map((brand) => {
                     const logo = resolveBrandLogo({
                       title: brand.title,
                       handle: brand.handle,
@@ -878,7 +857,6 @@ export default function HomePage({
                       <Link
                         key={brand.id}
                         href={`/brands/${encodeURIComponent(slug)}?from=home`}
-                        prefetch={false}
                         className="oweg-surface-card group flex h-24 w-[150px] items-center justify-center overflow-hidden px-3 py-2 transition hover:-translate-y-1 hover:shadow-[var(--oweg-shadow-md)] sm:w-[170px]"
                       >
                         <BrandLogoImage
@@ -895,11 +873,11 @@ export default function HomePage({
                     );
                   })}
                 </div>
-                {!brandsPending && <RailEdgeArrows trackRef={brandRailRef} label="top brands" mobileOnly />}
+                <RailEdgeArrows trackRef={brandRailRef} label="top brands" mobileOnly />
               </div>
             </div>
           </section>
-        )}
+        ) : null}
 
         <HomeDiscovery excludeIds={discoveryExcludedIds} />
 
