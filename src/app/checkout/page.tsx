@@ -33,6 +33,7 @@ import {maxRedeemableCoins as getMaxRedeemableCoins,eligibleCoinDiscount} from "
 import { findMatchingCustomerAddress } from "@/lib/customer-address-dedupe";
 import styles from "@/components/shopping/Shopping.module.css";
 import { cartVariantLabel } from "@/lib/cart-variant-label";
+import { trackMetaEvent } from "@/components/analytics/MetaPixel";
 
 type CartItem = {
   id: string;
@@ -42,7 +43,9 @@ type CartItem = {
   unit_price: number;
   thumbnail?: string;
   product_id?: string;
-  variant?: { product_id?: string } | null;
+  variant_id?: string;
+  variant_sku?: string;
+  variant?: { product_id?: string; id?: string; sku?: string } | null;
 };
 
 type CartResponse = {
@@ -260,6 +263,7 @@ function CheckoutPageInner() {
   const [cart, setCart] = useState<CartResponse["cart"] | null>(null);
   const [buyNowItem, setBuyNowItem] = useState<{
     variantId: string;
+    sku?: string;
     quantity: number;
     title?: string;
     variantTitle?: string;
@@ -925,6 +929,7 @@ function CheckoutPageInner() {
         if (parsed?.variantId && parsed?.quantity) {
           setBuyNowItem({
             variantId: String(parsed.variantId),
+            sku: typeof parsed.sku === "string" ? parsed.sku : undefined,
             quantity: Math.max(1, Number(parsed.quantity) || 1),
             title: parsed.title,
             variantTitle: typeof parsed.variantTitle === "string" ? parsed.variantTitle : undefined,
@@ -983,6 +988,8 @@ function CheckoutPageInner() {
             items: [
               {
                 id: fallbackBuyNow.variantId,
+                variant_id: fallbackBuyNow.variantId,
+                variant_sku: buyNowItem?.sku,
                 title: fallbackBuyNow.title || "Selected item",
                 variant_title: buyNowItem?.variantId === fallbackBuyNow.variantId ? buyNowItem.variantTitle : undefined,
                 quantity: fallbackBuyNow.quantity,
@@ -1056,6 +1063,13 @@ function CheckoutPageInner() {
     0,
     activeTotals.total - coinDiscount - oweg10Discount - promoDiscount
   );
+
+  const startedCheckout = useRef(false);
+  useEffect(() => {
+    if (startedCheckout.current || loadingCart || cartLoadError || !cart?.items?.length) return;
+    startedCheckout.current = true;
+    trackMetaEvent("InitiateCheckout", cart.items, activeTotals.subtotal);
+  }, [loadingCart, cartLoadError, cart, activeTotals.subtotal]);
 
   const applyCheckoutPromo = async () => {
     const code = promoCodeInput.trim();
