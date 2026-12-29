@@ -9,6 +9,7 @@ import { useCartSummary } from "@/contexts/CartProvider";
 import { checkoutConfirmationState, confirmationPollDelay } from "@/lib/checkout-confirmation";
 import { fetchCheckoutOrder, type CheckoutOrderFetchResult } from "@/lib/checkout-order-request";
 import { sendGa4Event } from "@/components/analytics/GoogleAnalytics";
+import { trackPurchase } from "@/components/analytics/MetaPixel";
 import { submitRazorpayConfirmation } from "@/lib/razorpay-confirm-client";
 
 type OrderSummary = {
@@ -30,6 +31,7 @@ type OrderSummary = {
     thumbnail?: string;
     variant_title?: string;
     variant_id?: string;
+    variant_sku?: string;
   }>;
   shipping_address?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
@@ -592,6 +594,10 @@ function OrderSuccessPageInner() {
   ]);
 
   const totalRupees = resolveOrderTotalRupees(order);
+  useEffect(() => {
+    if (order?.id === orderId && !authRequired) trackPurchase(order, totalRupees);
+  }, [order, orderId, authRequired, totalRupees]);
+
   useEffect(() => {
     if (!isOrderComplete || !order?.id || !order.items?.length) return;
     const eventKey = `oweg-ga4-purchase:${order.id}`;

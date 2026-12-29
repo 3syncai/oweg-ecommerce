@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
     // the cookie when one already existed, so logged-in users (and cleared-cookie
     // sessions) got guestCartId in JSON but never a cookie — preview stayed empty
     // and quantity PATCH failed with "cart_id not found".
-    const payloadWithId = { ...pricedData, guestCartId: cartId }
+    const payloadWithId = { ...pricedData, guestCartId: cartId, addedVariantId: selectedVariantId }
     const next = NextResponse.json(payloadWithId)
     next.cookies.set(CART_COOKIE, cartId, cartCookieOptions())
     return next
