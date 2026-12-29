@@ -62,14 +62,15 @@ export default function AffiliatesPage() {
         });
         const data = await res.json();
         if (cancelled) return;
+        if (!res.ok) throw new Error("Could not check affiliate status");
         if (data?.is_affiliate && data.affiliate) {
           setAffiliate(data.affiliate as AffiliateRecord);
           // Existing affiliate: send straight to dashboard
           router.replace("/affiliate-customer");
           return;
         }
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to check status");
+      } catch {
+        if (!cancelled) setError("We couldn’t check your affiliate account. Please refresh to try again.");
       } finally {
         if (!cancelled) setChecking(false);
       }
@@ -106,8 +107,8 @@ export default function AffiliatesPage() {
       setTimeout(() => {
         router.push("/affiliate-customer");
       }, 3500);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+    } catch {
+      setError("We couldn’t register your affiliate account. Please try again.");
     } finally {
       setRegistering(false);
     }
@@ -120,7 +121,7 @@ export default function AffiliatesPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* ignore */
+      setError("Automatic copying is unavailable. Select your code and copy it manually.");
     }
   };
 
@@ -280,6 +281,7 @@ export default function AffiliatesPage() {
               </button>
             </div>
 
+            {error && <p role="alert" className="mb-2 text-sm text-red-700">{error}</p>}
             <p className="text-xs text-gray-500">
               Redirecting you to your dashboard…
             </p>

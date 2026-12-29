@@ -108,23 +108,19 @@ export async function resolveOrderPayableRupeesFromDb(orderId: string): Promise<
 
 export async function resolveOrderEarnContext(orderId: string): Promise<{
   customerId: string;
-  orderTotalRupees: number;
 } | null> {
   if (!process.env.DATABASE_URL) return null;
 
   try {
     const pool = getPool();
     const orderResult = await pool.query(
-      `SELECT customer_id, total FROM "order" WHERE id = $1`,
+      `SELECT customer_id FROM "order" WHERE id = $1`,
       [orderId]
     );
     const customerId = orderResult.rows[0]?.customer_id as string | undefined;
     if (!customerId) return null;
 
-    const orderTotalRupees = (await resolveOrderPayableRupeesFromDb(orderId)) ?? 0;
-    if (orderTotalRupees <= 0) return null;
-
-    return { customerId, orderTotalRupees };
+    return { customerId };
   } catch {
     return null;
   }

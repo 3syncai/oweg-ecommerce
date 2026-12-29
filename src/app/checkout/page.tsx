@@ -1,7 +1,7 @@
 "use client";
 
 import BrandLoader from "@/components/ui/BrandLoader";
-import { ArrowDown, CreditCard, LockKeyhole, MapPin, ShoppingBag } from "lucide-react";
+import { ArrowDown, ChevronDown, Coins, CreditCard, Link2, LockKeyhole, MapPin, ShoppingBag, TicketPercent, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,7 +29,7 @@ import {
   getCheckoutSuccessPath,
 } from "@/lib/checkout-redirects";
 import { calculateStatewiseShipping } from "@/lib/shipping-rules";
-import {maxRedeemableCoins as getMaxRedeemableCoins,eligibleCoinDiscount} from "@/lib/wallet-policy";
+import { eligibleCoinDiscount, productCoins, PURCHASE_COIN_RATE } from "@/lib/wallet-policy";
 import { findMatchingCustomerAddress } from "@/lib/customer-address-dedupe";
 import styles from "@/components/shopping/Shopping.module.css";
 import { cartVariantLabel } from "@/lib/cart-variant-label";
@@ -243,6 +243,24 @@ function getStateSuggestions(queryValue: string): string[] {
 }
 
 
+function CheckoutOption({ icon: Icon, title, hint, applied }: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  applied: boolean;
+}) {
+  return (
+    <summary className={styles.checkoutOptionSummary}>
+      <span className={styles.checkoutOptionIcon}><Icon size={20} aria-hidden /></span>
+      <span className="min-w-0">
+        <span className="block font-semibold">{title}{applied && " · Applied"}</span>
+        <span className="mt-0.5 block break-words text-xs leading-5 text-[#52685e]" aria-live="polite">{hint}</span>
+      </span>
+      <ChevronDown size={18} className={styles.checkoutOptionArrow} aria-hidden />
+    </summary>
+  );
+}
+
 function CheckoutPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -301,6 +319,7 @@ function CheckoutPageInner() {
     label: string;
   } | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
+  const [couponOpen, setCouponOpen] = useState(false);
   const [promoValidating, setPromoValidating] = useState(false);
   const autoCheckoutNoticeShownRef = useRef(false);
   const draftWarmupRef = useRef<DraftWarmupEntry | null>(null);
@@ -309,7 +328,6 @@ function CheckoutPageInner() {
   const checkoutSubmitInFlightRef = useRef(false);
   const checkoutFingerprintRef = useRef("");
   const createDraftOrderRef = useRef<(() => Promise<DraftOrderResponse>) | null>(null);
-  const pendingPromoHydratedRef = useRef(false);
 
   const [referralCode, setReferralCode] = useState("");
   const [referralCodeApplied, setReferralCodeApplied] = useState(false); // Track if auto-applied
@@ -322,12 +340,26 @@ function CheckoutPageInner() {
   const [affiliateCode, setAffiliateCode] = useState("");
   const [affiliateCodeApplied, setAffiliateCodeApplied] = useState(false);
   const [affiliateCodeCleared, setAffiliateCodeCleared] = useState(false);
-  const customerAffiliateCode = affiliateCodeApplied ? affiliateCode : affiliateCodeCleared ? "" : undefined;
-  const [affiliateValidating, setAffiliateValidating] = useState(false);
+  const [checkingLink, setCheckingLink] = useState(false);
+  const [affiliateRequest, setAffiliateRequest] = useState<string | null>(null);
+  const affiliateValidating = checkingLink || Boolean(affiliateRequest && customer?.id && !cartLoadError);
+  const inboundRef = searchParams?.get("ref")?.trim().toUpperCase();
+  const affiliateProducts = [...new Set((cart?.items || [])
+    .map(item => item.product_id || item.variant?.product_id)
+    .filter(Boolean))].sort().join(",");
+  const affiliateVariant = isBuyNow ? cart?.items?.[0]?.variant_id : undefined;
   const [affiliateName, setAffiliateName] = useState("");
   const [affiliateError, setAffiliateError] = useState<string | null>(null);
+  const [affiliateOpen, setAffiliateOpen] = useState(false);
+  useEffect(() => {
+    if (affiliateError) setAffiliateOpen(true);
+  }, [affiliateError]);
+  useEffect(() => {
+    if (promoError) setCouponOpen(true);
+  }, [promoError]);
+  const customerAffiliateCode = affiliateCodeApplied ? affiliateCode : affiliateCodeCleared || affiliateError ? "" : undefined;
 
-  // Auto-fetch referral code from database for logged in customers
+  // Auto-fetch partner code from database for logged in customers
   useEffect(() => {
     const customerId = customer?.id;
     let cancelled = false;
@@ -347,11 +379,11 @@ function CheckoutPageInner() {
           if (data.referral_code) {
             setReferralCode(data.referral_code);
             setReferralCodeApplied(data.locked !== false);
-            console.log('Auto-applied referral code:', data.referral_code);
+            console.log('Auto-applied partner code:', data.referral_code);
           }
         }
       } catch (error) {
-        console.error('Failed to fetch referral code:', error);
+        console.error('Failed to fetch partner code:', error);
       } finally {
         if (!cancelled) {
           setReferralCheckedCustomerId(customerId);
@@ -367,10 +399,9 @@ function CheckoutPageInner() {
   // Auto-route an inbound ?ref=CODE (from URL or persisted localStorage) to
   // the correct section:
   //   - Agent codes (sales executive, branch_admin, ASM, state_admin,
-  //     affiliate_user) → Referral code section. For logged-in customers we
+  //     affiliate_user) → Partner Code section. For logged-in customers we
   //     also lock the code on their profile so it survives the session.
-  //   - Customer-shared affiliate codes → Affiliate code section (existing
-  //     behavior, validated when the user proceeds or via the Apply button).
+  //   - Customer-shared affiliate codes → validate automatically once the cart is ready.
   // For logged-in users we wait for the customer's saved-referral lookup to
   // finish before routing. A locked partner code only blocks replacing the
   // partner referral. Customer affiliate codes use their own field.
@@ -379,7 +410,10 @@ function CheckoutPageInner() {
     if (authInitializing) return;
     if (customer?.id && referralCheckedCustomerId !== customer.id) return;
 
-    const fromUrl = searchParams?.get("ref")?.trim() || "";
+    if (affiliateCodeCleared) {
+      setCheckingLink(false);
+      return;
+    }
     let stored = "";
     try {
       stored = window.localStorage.getItem("oweg_affiliate_ref") || "";
@@ -387,10 +421,19 @@ function CheckoutPageInner() {
       /* ignore */
     }
     const cookie = document.cookie.match(/(?:^|;\s*)oweg_affiliate_ref=([^;]*)/)?.[1] || "";
-    const code = (fromUrl || stored || cookie).trim().toUpperCase();
-    if (!code) return;
+    const code = (inboundRef || stored || cookie).trim().toUpperCase();
+    if (!code || code.length > 32) {
+      if (code) setAffiliateError("This link has an invalid code. Ask for a new link or enter the code manually.");
+      setCheckingLink(false);
+      return;
+    }
 
     let cancelled = false;
+    setCheckingLink(true);
+    setAffiliateRequest(null);
+    setAffiliateCodeApplied(false);
+    setAffiliateCode("");
+    setAffiliateError(null);
 
     (async () => {
       try {
@@ -403,7 +446,7 @@ function CheckoutPageInner() {
 
         if (referralData?.valid) {
           if (referralCodeApplied) return;
-          // Agent referral code → populate the Referral code section.
+          // Agent partner code → populate the Partner Code section.
           setReferralCode(code);
           setReferralAgentName(referralData.agent_name || "");
 
@@ -420,8 +463,8 @@ function CheckoutPageInner() {
                 setReferralCodeApplied(true);
                 toast.success(
                   referralData.agent_name
-                    ? `Referral applied: ${referralData.agent_name}`
-                    : "Referral code applied"
+                    ? `Partner Code applied: ${referralData.agent_name}`
+                    : "Partner Code applied"
                 );
               } else if (saveData?.existing_code) {
                 // Customer already had a different locked code — surface that.
@@ -437,12 +480,12 @@ function CheckoutPageInner() {
             setReferralCodeApplied(true);
             toast.success(
               referralData.agent_name
-                ? `Referral applied: ${referralData.agent_name}`
-                : "Referral code applied"
+                ? `Partner Code applied: ${referralData.agent_name}`
+                : "Partner Code applied"
             );
           }
 
-          // Clear the affiliate storage so the Affiliate code section
+          // Clear the affiliate storage so the Affiliate Code section
           // doesn't also pick this same code up.
           try {
             window.localStorage.removeItem("oweg_affiliate_ref");
@@ -453,16 +496,14 @@ function CheckoutPageInner() {
           return;
         }
 
-        // Not an agent code → fall back to the customer-affiliate section.
-        if (!affiliateCode && !affiliateCodeApplied) {
-          setAffiliateCode(code);
-        }
       } catch (err) {
         console.warn("[checkout] inbound ref validation failed", err);
-        if (cancelled) return;
-        if (!affiliateCode && !affiliateCodeApplied) {
-          setAffiliateCode(code);
-        }
+      } finally {
+        if (!cancelled) setCheckingLink(false);
+      }
+      if (!cancelled) {
+        setAffiliateCode(code);
+        setAffiliateRequest(code);
       }
     })();
 
@@ -470,7 +511,7 @@ function CheckoutPageInner() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authInitializing, customer?.id, referralCheckedCustomerId]);
+  }, [authInitializing, customer?.id, referralCheckedCustomerId, inboundRef, affiliateCodeCleared]);
 
   useEffect(() => {
     let cancelled = false;
@@ -497,7 +538,8 @@ function CheckoutPageInner() {
         });
         const data = await res.json().catch(() => null);
         if (cancelled) return;
-        const canApply = Boolean(data?.canApply);
+        if (!res.ok || !data?.isLoggedIn) throw new Error("Offer status unavailable");
+        const canApply = Boolean(data.canApply);
         setOweg10StatusCustomerId(customer.id);
         setOweg10Status({
           loading: false,
@@ -530,89 +572,89 @@ function CheckoutPageInner() {
 
   const isOweg10StatusReady = !customer?.id || (oweg10StatusCustomerId === customer.id && !oweg10Status.loading);
 
-  // Handler to apply the customer-affiliate (?ref=) code. Independent from
-  // the existing referral-code flow above.
-  const handleApplyAffiliate = async () => {
-    const trimmed = affiliateCode.trim().toUpperCase();
-    if (!trimmed) return;
-    setAffiliateValidating(true);
-    setAffiliateError(null);
-    try {
-      const productIds = Array.from(
-        new Set(
-          (cart?.items || [])
-            .map((it) => it.product_id || it.variant?.product_id || "")
-            .filter(Boolean)
-        )
-      );
+  // Link and manual codes use the same checks. Never save a referral before
+  // the signed-in customer's cart or Buy Now variant is known.
+  useEffect(() => {
+    const customerId = customer?.id;
+    if (!affiliateRequest || !customerId || referralCheckedCustomerId !== customerId ||
+        authInitializing || checkingLink || loadingCart || cartLoadError) return;
+    const trimmed = affiliateRequest;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const apply = async () => {
+      setAffiliateError(null);
+      try {
+        if (!affiliateProducts && !affiliateVariant) {
+          setAffiliateError("Select a product before applying an affiliate code.");
+          return;
+        }
+        const params = new URLSearchParams({ code: trimmed });
+        if (affiliateProducts) params.set("product_ids", affiliateProducts);
+        if (affiliateVariant) params.set("variant_id", affiliateVariant);
+        const res = await fetch(
+          `/api/customer-affiliate/validate?${params.toString()}`,
+          { headers: { "x-customer-id": customerId }, signal, cache: "no-store" }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (signal.aborted) return;
+        if (!res.ok || !data?.valid) {
+          const message = data?.message || data?.error || "We couldn’t verify this affiliate code. Please try again.";
+          setAffiliateError(message);
+          toast.error(message);
+          setAffiliateCodeApplied(false);
+          return;
+        }
 
-      const params = new URLSearchParams({ code: trimmed });
-      if (productIds.length > 0) params.set("product_ids", productIds.join(","));
-      const headers: Record<string, string> = {};
-      if (customer?.id) headers["x-customer-id"] = customer.id;
+        if (data.affiliate_customer_id === customerId) {
+          setAffiliateError("You can't use your own affiliate code.");
+          toast.error("You can't use your own affiliate code.");
+          setAffiliateCodeApplied(false);
+          return;
+        }
 
-      const res = await fetch(
-        `/api/customer-affiliate/validate?${params.toString()}`,
-        { headers }
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.valid) {
-        setAffiliateError(data?.message || data?.error || "Invalid affiliate code.");
-        toast.error(data?.message || "Invalid affiliate code.");
-        setAffiliateCodeApplied(false);
-        return;
+        const tracked = await fetch("/api/customer-affiliate/track-referral", {
+          method: "POST",
+          signal,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ refer_code: trimmed, referred_customer_id: customerId }),
+        });
+        const saved = await tracked.json().catch(() => null);
+        if (signal.aborted) return;
+        if (!tracked.ok || saved?.success !== true) {
+          const message = typeof saved?.error === "string"
+            ? saved.error : "Could not save the affiliate code. Please try again.";
+          setAffiliateError(message);
+          toast.error(message);
+          return;
+        }
+
+        setAffiliateName(data.affiliate_name || "");
+        setAffiliateCode(trimmed);
+        setAffiliateCodeApplied(true);
+
+        // The validate endpoint refuses any cart that contains a product the
+        // customer has already used with this same code, so by the time we get
+        // here every product in the cart is eligible. Nothing extra to flag.
+        toast.success(
+          data.affiliate_name
+            ? `Affiliate Code applied (${data.affiliate_name})`
+            : "Affiliate Code applied"
+        );
+      } catch (err) {
+        if (signal.aborted) return;
+        console.error(err);
+        setAffiliateError("Could not validate affiliate code. Please try again.");
+        toast.error("Error applying affiliate code.");
+      } finally {
+        if (!signal.aborted) setAffiliateRequest(null);
       }
-
-      if (customer?.id && data.affiliate_customer_id === customer.id) {
-        setAffiliateError("You can't use your own affiliate code.");
-        toast.error("You can't use your own affiliate code.");
-        setAffiliateCodeApplied(false);
-        return;
-      }
-
-      if (!customer?.id) {
-        const message = "Please sign in to apply an affiliate code.";
-        setAffiliateError(message);
-        toast.error(message);
-        return;
-      }
-
-      const tracked = await fetch("/api/customer-affiliate/track-referral", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ refer_code: trimmed, referred_customer_id: customer.id }),
-      });
-      const saved = await tracked.json().catch(() => null);
-      if (!tracked.ok || saved?.success !== true) {
-        const message = typeof saved?.error === "string"
-          ? saved.error : "Could not save the affiliate code. Please try again.";
-        setAffiliateError(message);
-        toast.error(message);
-        return;
-      }
-
-      setAffiliateName(data.affiliate_name || "");
-      setAffiliateCode(trimmed);
-      setAffiliateCodeApplied(true);
-
-      // The validate endpoint refuses any cart that contains a product the
-      // customer has already used with this same code, so by the time we get
-      // here every product in the cart is eligible. Nothing extra to flag.
-      toast.success(
-        data.affiliate_name
-          ? `Affiliate code applied (${data.affiliate_name})`
-          : "Affiliate code applied"
-      );
-    } catch (err) {
-      console.error(err);
-      setAffiliateError("Could not validate affiliate code. Please try again.");
-      toast.error("Error applying affiliate code.");
-    } finally {
-      setAffiliateValidating(false);
-    }
-  };
+    };
+    void apply();
+    return () => controller.abort();
+  }, [affiliateRequest, customer?.id, referralCheckedCustomerId, authInitializing, checkingLink, loadingCart, cartLoadError, affiliateProducts, affiliateVariant]);
 
   const handleClearAffiliate = () => {
+    setAffiliateRequest(null);
     setAffiliateCodeCleared(true);
     setAffiliateCode("");
     setAffiliateCodeApplied(false);
@@ -628,7 +670,7 @@ function CheckoutPageInner() {
     }
   };
 
-  // Handler to apply the referral code manually
+  // Handler to apply the partner code manually
   const handleApplyReferral = async () => {
     const trimmed = referralCode.trim();
     if (!trimmed) return;
@@ -639,7 +681,7 @@ function CheckoutPageInner() {
       const validateData = await validateRes.json();
 
       if (!validateData.valid) {
-        toast.error("Invalid referral code.");
+        toast.error("Invalid partner code.");
         setReferralValidating(false);
         return;
       }
@@ -659,7 +701,7 @@ function CheckoutPageInner() {
 
         if (!saveRes.ok) {
            // It might fail if they already have one locked
-           const reason = saveData?.message || saveData?.error || "Could not apply referral code.";
+           const reason = saveData?.message || saveData?.error || "Could not apply partner code.";
            toast.error(reason);
            if (saveData?.existing_code) {
             setReferralCode(saveData.existing_code);
@@ -673,10 +715,10 @@ function CheckoutPageInner() {
       // 3. Success! Lock UI.
       setReferralCodeApplied(true);
       setReferralAgentName(validateData.agent_name || "");
-      toast.success(`Referral applied: ${validateData.agent_name}`);
+      toast.success(`Partner Code applied: ${validateData.agent_name}`);
 
     } catch {
-      toast.error("Error applying referral code.");
+      toast.error("Error applying partner code.");
     } finally {
       setReferralValidating(false);
     }
@@ -690,11 +732,13 @@ function CheckoutPageInner() {
   const [walletAdjustmentMessage, setWalletAdjustmentMessage] = useState<string | null>(null);
   const [walletCanRedeem, setWalletCanRedeem] = useState(true);
   const [walletLoading, setWalletLoading] = useState(false);
+  const [walletUnavailable, setWalletUnavailable] = useState(false);
   const [useCoins, setUseCoins] = useState(false);
   const [coinsToUse, setCoinsToUse] = useState(0);
 
   // Fetch wallet balance when customer loads
   useEffect(() => {
+    const controller = new AbortController();
     const fetchWallet = async () => {
       if (!customer?.id) {
         setWalletBalance(0);
@@ -703,30 +747,35 @@ function CheckoutPageInner() {
       }
 
       setWalletLoading(true);
+      setWalletUnavailable(false);
+      setWalletBalance(0);
       try {
         const res = await fetch('/api/store/wallet', {
           headers: { 'x-customer-id': customer.id },
           credentials: 'include',
+          signal: controller.signal,
         });
 
-        if (res.ok) {
-          const data = await res.json();
-          setWalletBalance(data.balance || 0);
-          setWalletPending(data.pending_coins || 0);
-          setWalletLocked(data.locked_coins || 0);
-          setWalletExpiring(data.expiring_soon || 0);
-          setWalletAdjustmentMessage(data.adjustment_message || null);
-          setWalletCanRedeem(data.can_redeem !== false);
-          console.log('Wallet loaded:', data);
-        }
+        if (!res.ok) throw new Error("Wallet unavailable");
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+        setWalletBalance(data.balance || 0);
+        setWalletPending(data.pending_coins || 0);
+        setWalletLocked(data.locked_coins || 0);
+        setWalletExpiring(data.expiring_soon || 0);
+        setWalletAdjustmentMessage(data.adjustment_message || null);
+        setWalletCanRedeem(data.can_redeem !== false);
       } catch (error) {
+        if (controller.signal.aborted) return;
+        setWalletUnavailable(true);
         console.error('Failed to fetch wallet:', error);
       } finally {
-        setWalletLoading(false);
+        if (!controller.signal.aborted) setWalletLoading(false);
       }
     };
 
     fetchWallet();
+    return () => controller.abort();
   }, [customer?.id]);
 
 
@@ -767,7 +816,7 @@ function CheckoutPageInner() {
   const shippingStateSuggestions = useMemo(() => getStateSuggestions(shipping.state), [shipping.state]);
   const billingStateSuggestions = useMemo(() => getStateSuggestions(billing.state), [billing.state]);
 
-  // Prefill email and referral code from logged-in customer
+  // Prefill email and partner code from logged-in customer
   useEffect(() => {
     if (customer?.email) {
       const normalizedCustomerEmail = normalizeEmail(customer.email as string);
@@ -1052,9 +1101,8 @@ function CheckoutPageInner() {
     customer?.id && oweg10Applied && oweg10Status.canApply
       ? calculateOweg10Discount(activeTotals.subtotal)
       : 0;
-  const orderTotal = activeTotals.total;
   const promoDiscount = promoApplied?.discountRupees || 0;
-  const maxRedeemable = getMaxRedeemableCoins(orderTotal);
+  const expectedCoins = productCoins(activeTotals.subtotal);
   const maxUsableCoins = Math.floor(eligibleCoinDiscount({subtotal:activeTotals.subtotal,shipping:activeTotals.shipping,
     otherDiscounts:oweg10Discount+promoDiscount,balance:walletBalance}));
   // Trust coinsToUse when useCoins is checked (coins are only deducted after payment succeeds).
@@ -1072,9 +1120,28 @@ function CheckoutPageInner() {
   }, [loadingCart, cartLoadError, cart, activeTotals.subtotal]);
 
   const applyCheckoutPromo = async () => {
-    const code = promoCodeInput.trim();
+    const code = promoCodeInput.trim().toUpperCase();
     if (!code) {
-      setPromoError("Enter a promo code.");
+      setPromoError("Enter a coupon code.");
+      return;
+    }
+    if (code === OWEG10_CODE) {
+      if (!customer?.id) {
+        setPromoError("Sign in to check if you can use OWEG10.");
+      } else if (!isOweg10StatusReady) {
+        setPromoError("Checking OWEG10 eligibility. Please try again in a moment.");
+      } else if (oweg10Status.consumed) {
+        setPromoError("OWEG10 has already been used on this account. Enter another coupon.");
+      } else if (oweg10Status.pending) {
+        setPromoError("OWEG10 is reserved for another checkout. Finish that checkout or try again later.");
+      } else if (!oweg10Status.canApply) {
+        setPromoError("We couldn’t verify OWEG10. Refresh checkout to try again.");
+      } else {
+        setOweg10Applied(true);
+        setPromoCodeInput("");
+        setPromoError(null);
+        toast.success(`OWEG10 applied. You saved ${INR.format(calculateOweg10Discount(activeTotals.subtotal))}.`);
+      }
       return;
     }
     setPromoValidating(true);
@@ -1092,7 +1159,7 @@ function CheckoutPageInner() {
       if (!res.ok || !data?.ok) {
         setPromoApplied(null);
         setPromoError(
-          typeof data?.error === "string" ? data.error : "Invalid promo code."
+          typeof data?.error === "string" ? data.error : "Invalid coupon code."
         );
         return;
       }
@@ -1104,60 +1171,20 @@ function CheckoutPageInner() {
       setPromoError(null);
     } catch {
       setPromoApplied(null);
-      setPromoError("Could not validate promo code.");
+      setPromoError("Could not validate coupon code.");
     } finally {
       setPromoValidating(false);
     }
   };
 
+  // Discard any coupon left in the tab by the retired cart form.
   useEffect(() => {
-    if (pendingPromoHydratedRef.current) return;
-    if (activeTotals.subtotal <= 0) return;
-    let pending = "";
     try {
-      pending = sessionStorage.getItem("oweg_pending_promo") || "";
-      if (pending) sessionStorage.removeItem("oweg_pending_promo");
+      sessionStorage.removeItem("oweg_pending_promo");
     } catch {
-      pending = "";
+      // Checkout also works when the browser blocks session storage.
     }
-    if (!pending) {
-      pendingPromoHydratedRef.current = true;
-      return;
-    }
-    pendingPromoHydratedRef.current = true;
-    setPromoCodeInput(pending);
-    void (async () => {
-      setPromoValidating(true);
-      setPromoError(null);
-      try {
-        const res = await fetch("/api/store/promo/validate", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            code: pending,
-            itemsSubtotal: activeTotals.subtotal,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data?.ok) {
-          setPromoApplied(null);
-          setPromoError(
-            typeof data?.error === "string" ? data.error : "Invalid promo code."
-          );
-          return;
-        }
-        setPromoApplied({
-          code: String(data.code),
-          discountRupees: Number(data.discountRupees) || 0,
-          label: String(data.label || data.code),
-        });
-      } catch {
-        setPromoError("Could not validate promo code.");
-      } finally {
-        setPromoValidating(false);
-      }
-    })();
-  }, [activeTotals.subtotal]);
+  }, []);
 
   useEffect(() => {
     const hasCartItems = (cart?.items?.length || 0) > 0;
@@ -1400,7 +1427,7 @@ function CheckoutPageInner() {
   // entered. A later edit invalidates its fingerprint and falls back to click.
   useEffect(() => {
     if (!customer?.id) return;
-    if (!online || processing || addressReviewPending || affiliateValidating || totalsLoading || !isOweg10StatusReady || payableTotal <= 0) return;
+    if (!online || processing || addressReviewPending || affiliateValidating || promoValidating || totalsLoading || !isOweg10StatusReady || payableTotal <= 0) return;
     if (!isBuyNow && (loadingCart || cartLoadError)) return;
     if (paymentMethod === "razorpay") return; // Reserve online stock only on explicit checkout.
     if (draftWarmupStartedRef.current) return;
@@ -1471,6 +1498,7 @@ function CheckoutPageInner() {
     online,
     processing,
     affiliateValidating,
+    promoValidating,
     addressReviewPending,
     loadingCart,
     cartLoadError,
@@ -1706,7 +1734,7 @@ function CheckoutPageInner() {
   };
 
   const performCheckout = async () => {
-    if (checkoutSubmitInFlightRef.current || processing || affiliateValidating || addressReviewPending) return;
+    if (checkoutSubmitInFlightRef.current || processing || affiliateValidating || promoValidating || addressReviewPending) return;
     if (!isBuyNow && (loadingCart || cartLoadError)) return;
     if (!online || !navigator.onLine) {
       setFormError("You’re offline. Reconnect to continue checkout.");
@@ -1798,6 +1826,7 @@ function CheckoutPageInner() {
     !online ||
     processing ||
     affiliateValidating ||
+    promoValidating ||
     addressReviewPending ||
     (!isBuyNow && (loadingCart || cartLoadError || !cartItems.length)) ||
     (isBuyNow && !buyNowItem && !variantFromQuery);
@@ -1855,6 +1884,11 @@ function CheckoutPageInner() {
                 <p className="text-sm text-slate-600">
                   {hasRecoveryDraft ? "Sign in with the same account to restore your details. Keep this tab open." : "Use your account to choose a delivery address and place your order."}
                 </p>
+                {affiliateRequest && (
+                  <p className="text-sm text-[var(--oweg-green-dark)]">
+                    Sign in to apply Affiliate Code {affiliateRequest} automatically.
+                  </p>
+                )}
                 <Button
                   type="button"
                   className={`${checkoutCta} ${styles.checkoutInlineAction}`}
@@ -2284,15 +2318,15 @@ function CheckoutPageInner() {
             </section>
 
             <section className={checkoutCard}>
-              <h2 className="text-lg font-semibold text-[#2c342f]">Referral code</h2>
+              <h2 className="text-lg font-semibold text-[#2c342f]">Partner Code</h2>
               {referralLoading ? (
-                <p className="text-sm text-slate-500">Loading referral code...</p>
+                <p className="text-sm text-slate-500">Loading partner code...</p>
               ) : referralCodeApplied && referralCode ? (
                 <div className="flex items-center justify-between bg-[#f2f9ef] border border-[var(--oweg-green)]/25 rounded-xl p-3.5">
                   <div className="flex items-center gap-2">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--oweg-green)]/15 text-[var(--oweg-green-dark)] text-sm font-bold">✓</span>
                     <div>
-                      <p className="text-sm font-medium text-[#2a5d00]">Referral code applied and locked</p>
+                      <p className="text-sm font-medium text-[#2a5d00]">Partner Code applied and locked</p>
                       <p className="text-xs text-[var(--oweg-green-dark)] font-semibold">{referralCode} {referralAgentName ? `(${referralAgentName})` : ""}</p>
                     </div>
                   </div>
@@ -2301,8 +2335,8 @@ function CheckoutPageInner() {
               ) : (
                 <div className="flex gap-2">
                   <Input
-                    aria-label="Enter referral code (optional)"
-                    placeholder="Enter referral code (optional)"
+                    aria-label="Enter Partner Code (optional)"
+                    placeholder="Enter Partner Code (optional)"
                     value={referralCode}
                     onChange={(e) => setReferralCode(e.target.value)}
                     className={`uppercase flex-1 ${checkoutField}`}
@@ -2310,7 +2344,7 @@ function CheckoutPageInner() {
                   <Button 
                     type="button" 
                     onClick={handleApplyReferral}
-                    disabled={referralValidating || !referralCode.trim()}
+                    disabled={referralValidating || checkingLink || !referralCode.trim()}
                     className="rounded-xl bg-[#2c342f] text-white hover:bg-[#1f2622] px-5"
                   >
                     {referralValidating ? "Checking..." : "Apply"}
@@ -2320,23 +2354,19 @@ function CheckoutPageInner() {
             </section>
 
             {/* AFFILIATE CODE (customer-shared "?ref=") — independent of the
-                referral code section above. */}
-            <details className={checkoutCard} open={Boolean(affiliateError)}>
-              <summary className="min-h-11 cursor-pointer content-center font-semibold">Affiliate code{affiliateCodeApplied ? " · Applied" : ""}</summary>
-              <div>
-
-                <p className="text-xs text-slate-500 mt-1">
-                  Got a code from a friend or a shared OWEG product link? Add it here so they get rewarded for the referral.
-                </p>
-              </div>
-
+                partner code section above. */}
+            <details className={styles.checkoutOption} open={affiliateOpen} onToggle={(e) => setAffiliateOpen(e.currentTarget.open)}>
+              <CheckoutOption icon={Link2} title="Affiliate Code" applied={affiliateCodeApplied}
+                hint={affiliateCodeApplied ? affiliateCode : affiliateValidating ? "Checking your code…"
+                  : affiliateError ? "Code not applied. View details." : "Add a code from a friend or shared link"} />
+              <div className={styles.checkoutOptionBody}>
               {affiliateCodeApplied && affiliateCode ? (
-                <div className="flex items-center justify-between bg-[#f2f9ef] border border-[var(--oweg-green)]/25 rounded-xl p-3.5">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#f2f9ef] p-3">
                   <div className="flex items-center gap-2">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--oweg-green)]/15 text-[var(--oweg-green-dark)] text-sm font-bold">✓</span>
                     <div>
-                      <p className="text-sm font-medium text-[#2a5d00]">Affiliate code applied</p>
-                      <p className="text-xs text-[var(--oweg-green-dark)] font-mono font-semibold">
+                      <p className="text-sm font-medium text-[#2a5d00]">Affiliate Code applied</p>
+                      <p className="text-xs text-[var(--oweg-green-dark)] font-semibold [overflow-wrap:anywhere]">
                         {affiliateCode}{affiliateName ? ` · ${affiliateName}` : ""}
                       </p>
                     </div>
@@ -2344,46 +2374,65 @@ function CheckoutPageInner() {
                   <button
                     type="button"
                     onClick={handleClearAffiliate}
-                    className="text-xs text-[var(--oweg-green-dark)] hover:text-[#2a5d00] underline underline-offset-2"
+                    className="min-h-11 px-2 text-sm font-semibold text-[var(--oweg-green-dark)] underline underline-offset-2"
                   >
                     Change
                   </button>
                 </div>
               ) : (
                 <>
+                  <p className="text-sm text-[#52685e]">Shared links apply the code automatically. If you received a code separately, enter it here.</p>
                   <div className="flex gap-2">
                     <Input
-                      aria-label="Enter affiliate code (optional)"
-                      placeholder="Enter affiliate code (optional)"
+                      aria-label="Enter Affiliate Code (optional)"
+                      placeholder="Enter Affiliate Code (optional)"
                       value={affiliateCode}
+                      disabled={affiliateValidating}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.preventDefault();
+                        if (!affiliateValidating && !cartLoadError && !loadingCart && affiliateCode.trim()) {
+                          setAffiliateRequest(affiliateCode.trim().toUpperCase());
+                        }
+                      }}
                       onChange={(e) => {
+                        setAffiliateRequest(null);
+                        setAffiliateCodeCleared(true);
                         setAffiliateCode(e.target.value.toUpperCase());
                         if (affiliateError) setAffiliateError(null);
                       }}
-                      className={`uppercase flex-1 font-mono tracking-wider ${checkoutField}`}
+                      className={`uppercase min-w-0 flex-1 ${checkoutField}`}
                       maxLength={32}
                     />
                     <Button
                       type="button"
-                      onClick={handleApplyAffiliate}
-                      disabled={affiliateValidating || !affiliateCode.trim()}
+                      onClick={() => setAffiliateRequest(affiliateCode.trim().toUpperCase())}
+                      disabled={affiliateValidating || !affiliateCode.trim() || cartLoadError || loadingCart}
                       className={`px-5 ${checkoutCta}`}
                     >
-                      {affiliateValidating ? "Checking..." : "Apply"}
+                      {affiliateValidating ? "Checking…" : affiliateError ? "Retry" : "Apply"}
                     </Button>
                   </div>
                   {affiliateError ? (
-                    <p className="text-xs text-red-600">{affiliateError}</p>
+                    <p role="alert" className="text-sm text-red-700">{affiliateError}</p>
                   ) : null}
                 </>
               )}
+              </div>
             </details>
 
             {/* WALLET COINS SECTION */}
             {customer && (
-              <details className={checkoutCard}><summary className="min-h-11 cursor-pointer content-center font-semibold">Wallet coins{coinDiscount > 0 ? " · Applied" : ""}</summary>
+              <details className={styles.checkoutOption}>
+                <CheckoutOption icon={Coins} title="Wallet Coins" applied={coinDiscount > 0}
+                  hint={walletLoading ? "Checking your balance…" : walletUnavailable ? "Balance unavailable"
+                    : coinDiscount > 0 ? `Saving ${formatInr(coinDiscount)}`
+                    : `${walletBalance.toLocaleString("en-IN", { maximumFractionDigits: 2 })} coins available${maxUsableCoins > 0 ? ` · Save ${formatInr(maxUsableCoins)}` : ""}`} />
+                <div className={styles.checkoutOptionBody}>
                 {walletLoading ? (
                   <p className="text-sm text-slate-500">Loading wallet...</p>
+                ) : walletUnavailable ? (
+                  <p role="alert" className="text-sm text-red-700">We couldn’t load your wallet. Refresh the page to try again.</p>
                 ) : walletBalance > 0 ? (
                   <div className="space-y-3">
                     {/* Available Balance */}
@@ -2408,12 +2457,6 @@ function CheckoutPageInner() {
                     )}
 
 
-
-                    {/* Redemption Limit Info */}
-                    <div className="text-xs text-slate-500 bg-[#f7faf5] rounded-xl p-2.5 border border-slate-200/50">
-                      <p>Max redeemable for this order: <strong className="text-slate-700">{maxRedeemable} coins</strong></p>
-                      <p className="text-slate-400">Limit based on order value (₹{orderTotal.toFixed(0)})</p>
-                    </div>
 
                     <label className="flex items-center gap-3 p-3.5 border border-slate-200/70 rounded-xl cursor-pointer hover:bg-[#f7faf5] transition-colors">
                       <input
@@ -2456,17 +2499,22 @@ function CheckoutPageInner() {
                       <div className="flex items-center gap-2 bg-[#f2f9ef] border border-[var(--oweg-green)]/25 rounded-xl p-3.5">
                         <span className="text-[var(--oweg-green-dark)]">✓</span>
                         <p className="text-sm text-[#2a5d00]">
-                          <strong>₹{coinDiscount.toFixed(2)}</strong> will be deducted from your wallet after payment succeeds
+                          <strong>{coinDiscount} coins</strong> will be deducted from your wallet after payment succeeds.
                         </p>
                       </div>
                     )}
                   </div>
                 ) : (
                   <div className="text-sm text-slate-500 bg-[#f7faf5] rounded-xl p-3.5 border border-slate-200/50">
-                    <p>No coins available yet.</p>
-                    <p className="text-xs mt-1 flex items-center gap-1">Earn 2% coins on every purchase! <img src="/uploads/coin/oweg_bag.png" alt="coins" className="w-4 h-4 inline" /></p>
+                    <p>Use your coins on a future order. 1 coin = ₹1 off.</p>
                   </div>
                 )}
+                {expectedCoins > 0 && (
+                  <p className="text-sm text-[#52685e]">
+                    Earn <strong className="text-[#145448]">{expectedCoins} coins</strong> after delivery ({PURCHASE_COIN_RATE * 100}% of product value).
+                  </p>
+                )}
+                </div>
               </details>
             )}
               </>
@@ -2533,12 +2581,18 @@ function CheckoutPageInner() {
                       <input
                         type="checkbox"
                         checked={oweg10Applied}
-                        onChange={(e) => setOweg10Applied(e.target.checked)}
+                        onChange={(e) => {
+                          setOweg10Applied(e.target.checked);
+                          if (promoCodeInput.trim() === OWEG10_CODE) {
+                            setPromoCodeInput("");
+                            setPromoError(null);
+                          }
+                        }}
                         className="mt-1 h-4 w-4 rounded text-[var(--oweg-green)] border-slate-300 focus:ring-[var(--oweg-green)]"
                       />
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-[#2a5d00]">
-                          Apply {OWEG10_CODE} for 10% off
+                          {oweg10Applied ? `${OWEG10_CODE} applied · Saved ${formatInr(oweg10Discount)}` : `Apply ${OWEG10_CODE} for 10% off`}
                         </p>
                       </div>
                     </label>
@@ -2547,54 +2601,63 @@ function CheckoutPageInner() {
                   <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
                     {OWEG10_CODE} is already being processed for this account. Complete the current checkout or wait a few minutes.
                   </div>
+                ) : oweg10Status.consumed ? (
+                  <p className="text-xs text-slate-600">OWEG10 has already been used on this account.</p>
                 ) : null
               ) : (
                 <div className="rounded-xl border border-slate-200/70 bg-[#f7faf5] px-4 py-3 text-xs text-slate-600">
                   Eligible accounts can use {OWEG10_CODE} for 10% off once.
                 </div>
               )}
-              <div className="rounded-xl border border-slate-200/70 bg-white p-4 space-y-3">
-                <details open={Boolean(promoError)}>
-                  <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[#2c342f]">Promo code{promoApplied ? " · Applied" : ""}</summary>
-                <div className="flex gap-2">
-                  <input
-                    value={promoCodeInput}
-                    onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-                    aria-label="Promo code"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                    disabled={promoValidating}
-                  />
+              <details className={`${styles.checkoutOption} ${styles.checkoutCoupon}`} open={couponOpen} onToggle={(e) => setCouponOpen(e.currentTarget.open)}>
+                <CheckoutOption icon={TicketPercent} title="Coupon Code" applied={Boolean(promoApplied)}
+                  hint={promoApplied ? `${promoApplied.code} · Save ${formatInr(promoDiscount)}`
+                    : promoValidating ? "Checking your coupon…" : promoError ? "Coupon not applied. View details." : "Enter a code for a discount"} />
+                <div className={styles.checkoutOptionBody}>
                   {promoApplied ? (
-                    <button
-                      type="button"
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium"
-                      onClick={() => {
-                        setPromoApplied(null);
-                        setPromoCodeInput("");
-                        setPromoError(null);
-                      }}
-                    >
-                      Remove
-                    </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 break-words text-sm text-[#145448]">{promoApplied.label}</p>
+                      <button
+                        type="button"
+                        className="min-h-11 text-sm font-semibold text-[#145448] underline underline-offset-2"
+                        onClick={() => {
+                          setPromoApplied(null);
+                          setPromoCodeInput("");
+                          setPromoError(null);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   ) : (
-                    <button
-                      type="button"
-                      className="rounded-lg bg-[#2c342f] text-white px-3 py-2 text-sm font-medium disabled:opacity-60"
-                      onClick={() => void applyCheckoutPromo()}
-                      disabled={promoValidating}
-                    >
-                      {promoValidating ? "…" : "Apply"}
-                    </button>
+                    <div className="flex gap-2">
+                      <Input
+                        value={promoCodeInput}
+                        onChange={(e) => {
+                          setPromoCodeInput(e.target.value.toUpperCase());
+                          setPromoError(null);
+                        }}
+                        aria-label="Coupon Code"
+                        placeholder="Enter code"
+                        className={`min-w-0 flex-1 ${checkoutField}`}
+                        disabled={promoValidating}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            if (!promoValidating && !loadingCart && !cartLoadError && activeTotals.subtotal > 0) void applyCheckoutPromo();
+                          }
+                        }}
+                      />
+                      <button type="button" className={checkoutCta}
+                        onClick={() => void applyCheckoutPromo()}
+                        disabled={promoValidating || !promoCodeInput.trim() || loadingCart || cartLoadError || activeTotals.subtotal <= 0}>
+                        {promoValidating ? "Checking…" : "Apply"}
+                      </button>
+                    </div>
                   )}
+                  {promoError && <p role="alert" className="text-sm text-red-700">{promoError}</p>}
                 </div>
-                {promoApplied ? (
-                  <p className="text-xs text-[var(--oweg-green-dark)]">{promoApplied.label}</p>
-                ) : null}
-                {promoError ? (
-                  <p className="text-xs text-red-600">{promoError}</p>
-                ) : null}
-                </details>
-              </div>
+              </details>
               <div className="space-y-2.5 text-sm text-slate-600">
                 <div className="flex justify-between">
                   <span>Subtotal</span>

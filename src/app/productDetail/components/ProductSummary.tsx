@@ -5,6 +5,7 @@ import { GitCompare, Heart, Loader2, Minus, Plus, Share2, ShoppingCart } from 'l
 import type { DetailedProduct as DetailedProductType } from '@/lib/medusa'
 import { isVariantPurchasable, resolveColorImageUrls } from '@/lib/medusa'
 import { flashSaleTitle } from '@/lib/flash-sale-display'
+import { productCoins } from '@/lib/wallet-policy'
 import { displayOptionValues } from '@/lib/product-variant-selection'
 import { FlashSaleBadge } from '@/components/flash-sale/FlashSaleBadge'
 import type { FlashSaleInfo } from '@/hooks/useFlashSale'
@@ -251,7 +252,7 @@ const ProductSummary = ({
       {/* Coins earned on purchase */}
       <div className={styles.rewards}>
         <span className={styles.rewardLine}>
-          <img src="/uploads/coin/coin.png" alt="Coin" className="w-4 h-4 object-contain" /> Earn {(displayPrice * 0.01).toFixed(0)} coins on this purchase
+          <img src="/uploads/coin/coin.png" alt="Coin" className="w-4 h-4 object-contain" /> Earn {productCoins(displayPrice)} coins on this purchase
         </span>
         <span>1 coin = ₹1</span>
       </div>

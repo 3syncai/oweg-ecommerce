@@ -5,12 +5,10 @@ import { resolveOrderEarnContext } from "@/lib/wallet-order-auth"
 
 export const dynamic = "force-dynamic"
 
-const COIN_EARNING_RATE = 0.01 // 1% of order total
-
 /**
  * POST /api/store/wallet/earn
  * Awards coins after order completion (ledger-based).
- * Internal callers only — order total is resolved from the database.
+ * Internal callers only — product value is resolved from the database.
  */
 export async function POST(req: NextRequest) {
     console.log("=== WALLET EARN API CALLED ===")
@@ -37,10 +35,7 @@ export async function POST(req: NextRequest) {
             )
         }
 
-        const { customerId, orderTotalRupees } = earnContext
-
-        const coinsEarnedRupees = parseFloat((orderTotalRupees * COIN_EARNING_RATE).toFixed(2))
-        const coinsEarnedMinor = Math.round(coinsEarnedRupees * 100)
+        const { customerId } = earnContext
 
         const expiryDate = new Date()
         expiryDate.setFullYear(expiryDate.getFullYear() + 1)
@@ -48,14 +43,13 @@ export async function POST(req: NextRequest) {
         const result = await earnCoins({
             customerId,
             orderId: order_id,
-            amountMinor: coinsEarnedMinor,
             expiresAt: expiryDate.toISOString(),
             metadata: { reason: "earn" }
         })
 
         return NextResponse.json({
             success: result.applied,
-            coins_earned: coinsEarnedRupees,
+            coins_earned: result.amountMinor / 100,
             new_actual_balance: (result.actual_balance || 0) / 100,
             expiry_date: expiryDate.toISOString()
         })

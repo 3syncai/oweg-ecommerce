@@ -31,6 +31,7 @@ const DATABASE_URL = process.env.DATABASE_URL
 export async function GET(req: NextRequest) {
     const code = (req.nextUrl.searchParams.get("code") || "").trim()
     const productIdsParam = req.nextUrl.searchParams.get("product_ids") || ""
+    const variantId = req.nextUrl.searchParams.get("variant_id")?.trim()
     const productIds = productIdsParam
         .split(",")
         .map((s) => s.trim())
@@ -48,8 +49,8 @@ export async function GET(req: NextRequest) {
 
     if (!DATABASE_URL) {
         return NextResponse.json(
-            { valid: false, error: "Database configuration missing" },
-            { status: 500 }
+            { valid: false, message: "We can’t verify your affiliate code right now. Please try again." },
+            { status: 503 }
         )
     }
 
@@ -91,6 +92,19 @@ export async function GET(req: NextRequest) {
 
         let alreadyUsedProductIds: string[] = []
         if (customerId) {
+            // Buy Now can start from a URL with only a variant, before a cart exists.
+            if (variantId) {
+                const variant = await pool.query(
+                    "SELECT product_id FROM product_variant WHERE id = $1 AND deleted_at IS NULL",
+                    [variantId]
+                )
+                const productId = variant.rows[0]?.product_id
+                if (!productId) {
+                    await pool.end()
+                    return NextResponse.json({ valid: false, message: "This product is unavailable." }, { status: 400 })
+                }
+                if (!productIds.includes(productId)) productIds.push(productId)
+            }
             const usedRes = await pool.query(
                 `SELECT DISTINCT product_id
                    FROM customer_referrer_coins_log
@@ -192,12 +206,8 @@ export async function GET(req: NextRequest) {
         await pool.end().catch(() => { })
         console.error("[customer-affiliate/validate] DB error:", error)
         return NextResponse.json(
-            {
-                valid: false,
-                error: "Database error",
-                details: error instanceof Error ? error.message : String(error),
-            },
-            { status: 500 }
+            { valid: false, message: "We can’t verify your affiliate code right now. Please try again." },
+            { status: 503 }
         )
     }
 }

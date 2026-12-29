@@ -96,22 +96,9 @@ export async function GET(req: NextRequest) {
         })
     } catch (error) {
         console.error("[customer-affiliate/me] DB error:", error)
-        const message = error instanceof Error ? error.message : String(error)
-
-        const isMissingTable =
-            /relation .*customer_referrer.* does not exist/i.test(message)
-        const isConfigError = /DATABASE_URL not configured/i.test(message)
-
         return NextResponse.json(
-            {
-                error: isConfigError
-                    ? "Database configuration missing"
-                    : isMissingTable
-                        ? "customer_referrer table missing — run create_customer_affiliate_tables.sql on the production database"
-                        : "Database error",
-                details: message,
-            },
-            { status: 500 }
+            { error: "We couldn’t check your affiliate account right now. Please try again." },
+            { status: 503 }
         )
     }
 }
