@@ -2,74 +2,331 @@ import type { PolicyDocument } from "./types";
 
 export const rewardPolicy: PolicyDocument = {
   badge: "Reward Points",
-  title: "Reward Points Terms And Conditions",
+  title: "Rewards & Loyalty Policy",
+  intro: ["At OWEG, we believe in rewarding our customers for their continued trust and loyalty. The OWEG Rewards Programme is designed to provide customers with exclusive benefits, reward points, special discounts and additional savings on eligible purchases.", "This policy governs participation in the OWEG Rewards Programme, operated by Ascent Retechno India Private Limited."],
   sections: [
     {
-      title: "Preliminary",
-      bullets: [
-        '"Reward Points" is a feature introduced on oweg.in website, Oweg mobile app, Oweg mobile website (all three collectively "Platform"), by the owner and operator of the Platform, Ascent Retechno India Pvt Ltd ("Oweg").',
-        'The following terms ("Terms") are part of and subject to the terms of use, privacy policy and other relevant documentation including any modifications, alterations or updates thereof, that are published on the Platform.',
+      title: "1. Eligibility",
+      paragraphs: [
+        "The OWEG Rewards Programme is available to eligible registered customers.",
+        "Customers must have an active OWEG account with valid registration details.",
+        "Participation in the Rewards Programme is free unless otherwise expressly specified.",
+        "Reward points are linked to the customer's registered account.",
+        "Customers must comply with the OWEG Terms & Conditions and applicable programme rules.",
       ],
     },
     {
-      title: "Earning Reward Points",
+      title: "2. Earning Reward Points",
+      paragraphs: [
+        "Customers may earn reward points through various eligible activities, including:",
+      ],
       bullets: [
-        "In order to earn Reward Points on Oweg, You are required to place an order on the Platform, for a minimum of Rs.300 and above (the net order value will be taken into consideration which is total order value minus cancelled/returned item value ).",
-        "All Reward Points earnings will be at the item level",
-        "Oweg customers earn 1 Reward Point for every Rs 100 of eligible net order value (1% earn rate). For example, for an order value of Rs 300 you earn 3 Points. Please note that the Reward Points earned will be on the actual order value excluding any instant discounts or cashbacks credited via payment partners. This will not be applicable for Super Partners and earning of Reward Points will be as per the respective Partner's guidelines.",
-        "A maximum of 50 Reward Points can be earned in a single Eligible Order. For example, for an order value of Rs 2500 you earn 25 Reward Points. This scenario will not be applicable for Super Partners and will be applicable as per their Terms & Conditions.",
-        "For purchases made or transactions done with Super Partners on their respective platforms, applicability of Reward Points earning and redemption on particular products/services will be at the discretion of the Super Partner and as per Super Partner's guidelines. Super Partner's terms and conditions, in addition to these Terms, shall be applicable to any transactions made on their platforms.",
-        "Reward Points earned by you shall be linked to your phone number registered with Oweg.",
+        "Purchasing eligible products on OWEG.",
+        "Completing their first successful purchase.",
+        "Participating in promotional campaigns.",
+        "Referring new customers to OWEG.",
+        "Participating in special loyalty programmes.",
+        "Anniversary and birthday offers.",
+        "Festival and seasonal campaigns.",
+        "Other promotional activities introduced by OWEG.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Reward points will be awarded only where the respective activity is eligible under the applicable programme conditions.",
+          ],
+        },
       ],
     },
     {
-      title: "Crediting of Reward Points",
-      bullets: [
-        "Reward Points will be credited only after the expiry of the return period of all items/products in the Eligible Order. If there are multiple items/products in an Eligible Order, the highest return window will be considered. For Super Partners, Reward Points will be credited as per Super Partner's guidelines.",
-        "If an Eligible Order gets cancelled / returned, the related Reward Points will get reversed.",
-        "In case of partial cancellation, if the net order value drops below Rs 300, then no Reward Points will be awarded. In case the order consists of non-returnable items only, Reward Points will be available to use at the end of the day of delivery.",
-        "In case of replacement request of any of the products in the Eligible Order, Reward Points will be credited only after the expiry of the return period of the replaced items/products in the Eligible Order.",
+      title: "3. Reward Points Calculation",
+      paragraphs: [
+        "Reward points will generally be calculated on the eligible net product purchase value after applicable discounts.",
+        "Shipping charges, COD charges, installation charges and other service fees will ordinarily be excluded from reward calculations.",
+        "Products purchased using reward points may earn additional rewards only on the eligible amount paid by the customer.",
+        "Reward rates may vary depending on product categories, brands, sellers and promotional campaigns.",
+        "Applicable reward rates will be communicated on the website, mobile application or respective promotional offer.",
       ],
     },
     {
-      title: "Expiry of Reward Points",
-      bullets: [
-        "Reward Points will expire after 1 year at the end of the month in which they were credited to a user's account. Expiry of Reward Points only starts once these are credited into a user's accounts.",
+      title: "4. Reward Points Status",
+      paragraphs: [
+        "Reward points may have the following statuses:",
+      ],
+      table: {
+        headers: ["Status", "Description"],
+        rows: [
+          ["Pending", "Points earned but awaiting confirmation"],
+          ["Available", "Points eligible for redemption"],
+          ["Redeemed", "Points utilized against an eligible purchase"],
+          ["Expired", "Points no longer available due to expiry"],
+          ["Reversed", "Points deducted due to cancellation, return or refund"],
+        ],
+      },
+      subsections: [
+        {
+          paragraphs: [
+            "Points earned through purchases will generally become available after successful delivery and completion of the applicable return period.",
+          ],
+        },
       ],
     },
     {
-      title: "Merging of Reward Points",
-      bullets: [
-        "Reward Points from another account can be combined in case you have multiple accounts in your name, subject to verification to the satisfaction of Oweg that the accounts are held by the same individual.",
-        "Reward Points from any other account cannot be combined which does not mention your name and is not verified to the satisfaction of Oweg. Reward Points cannot be gifted or transferred.",
+      title: "5. Reward Points Redemption",
+      paragraphs: [
+        "Customers may redeem available reward points against eligible future purchases on OWEG.",
+        "Customers must log in to their registered account to redeem reward points.",
+        "Available reward points will be displayed in the customer's account.",
+        "A minimum redemption balance may apply.",
+        "A maximum redemption limit may apply to individual orders.",
+        "Reward points may be redeemed only against eligible products.",
+        "The applicable redemption value will be displayed before order confirmation.",
+        "Reward points cannot ordinarily be applied retrospectively to completed orders.",
       ],
     },
     {
-      title: "Usage of Reward Points",
-      bullets: [
-        "Reward Points cannot be converted to cash or used in lieu of cash.",
-        "Reward Points are not transferable. Any wrongful transfer of Reward Points shall be void ab initio.",
-        "Reward Points cannot be used for purchases on the Platform in lieu of cash.",
-        "All Reward Points accumulated on blacklisted accounts, as per applicable policies of Oweg, shall be cancelled with immediate effect.",
-        "Reward Points can be used across Platform. Reward Points once used will not be reversed. Oweg may share details of your earned Reward Points with Super Partners to facilitate usage. Your registered phone number with Oweg may be shared with Super Partners for this purpose.",
-        "Reward Points does not have any monetary value and customer will not be eligible for any monetary compensation in lieu of settlement against Reward Points or in case of loss of Reward Points",
+      title: "6. Reward Points Conversion Value",
+      paragraphs: [
+        "The monetary redemption value of reward points shall be determined by OWEG and communicated through the platform.",
+        "Reward points are promotional loyalty benefits and do not constitute cash, deposits or stored monetary funds.",
+        "Reward points cannot be withdrawn into a bank account.",
+        "Reward points cannot be exchanged for cash.",
+        "Reward points cannot be sold, transferred or assigned to another customer unless expressly permitted by OWEG.",
+        "Changes to redemption rates will be communicated transparently and handled in accordance with applicable law.",
       ],
     },
     {
-      title: "Other Terms and Conditions",
+      title: "7. Reward Points Validity & Expiry",
+      paragraphs: [
+        "Reward points may have a specified validity period from the date they become available.",
+        "The applicable expiry date will be displayed in the customer's account, wherever available.",
+        "Unused reward points will expire upon completion of their applicable validity period.",
+        "Expired reward points cannot ordinarily be redeemed or reinstated.",
+        "Promotional or bonus reward points may have different validity periods.",
+        "OWEG may send expiry reminders through email, SMS, WhatsApp or mobile application notifications.",
+      ],
+    },
+    {
+      title: "8. Reward Points & Coupon Codes",
+      paragraphs: [
+        "Reward points may be combined with coupon codes only where expressly permitted.",
+        "Certain promotional offers may restrict simultaneous use of reward points and discount coupons.",
+        "Reward points may not be applicable to selected clearance products, special offers or promotional campaigns.",
+        "Applicable restrictions will be displayed before order confirmation.",
+      ],
+    },
+    {
+      title: "9. Reward Points on Cancelled Orders",
+      paragraphs: [
+        "If an order is cancelled before successful completion:",
+      ],
       bullets: [
-        "These Terms are subject to change, at the sole discretion of Oweg, from time to time.",
-        "Oweg reserves the right to disqualify You from earning any Reward Points if any fraudulent/abuse/ reseller/affiliates activity is identified as being carried out for the purpose of earning Reward Points or if You have violated any Terms or applicable laws. Disqualification may result in immediate cancellation of all Reward Points in 'earned' or 'pending to be earned'.",
-        "These Terms are subject to the prevailing laws of India.",
-        "You acknowledge and confirm that You are aware of the nature of telecommunications/ internet services and that an email transmission may not be received properly and may be read or be known to any unauthorised persons. You agree to assume and bear all the risks involved in respect of such errors and misunderstanding and Oweg shall not be responsible in any manner.",
-        "Oweg disclaims all liability that may arise due to any violation of the applicable laws by You.",
-        "Oweg reserves the right to suspend the issue of Reward Points to you personally, or to all users temporarily or permanently at any time without notice.",
-        "In case of any dispute or difference arising concerning Reward Points or any alleged defect or deficiency of service availed, the same shall be resolved through arbitration as per the arbitration and the conciliation act 1996 and seat will be at Mumbai, Maharashtra.",
-        "Oweg reserves the right at any time to modify, withdraw or terminate 'Reward Points' as a feature on the Platform at its discretion, without any prior notice and without any liability or obligation in this regard.",
-        "You are not bound in any way to actively accumulate or use Reward Points. Any action towards using Reward Points is voluntary.",
-        "You hereby agree to indemnify and keep Oweg harmless against all damages, liabilities, costs, expenses, claims, suits and proceedings (including reasonable attorney's fee) that may be suffered by Oweg as a consequence of (i) violation of terms of this T&C by You; (ii) violation of applicable laws; (iii) any action or inaction resulting in willful misconduct or negligence on Your part.",
-        "This document is an electronic record in terms of Information Technology Act, 2000, and the Rules thereunder as applicable and the amended provisions pertaining to electronic records in various statutes as amended by the Information Technology Act, 2000. This electronic record is generated by a computer system and does not require any physical or digital signatures.",
+        "Pending reward points earned against the cancelled order will be reversed.",
+        "Reward points redeemed against the cancelled order will ordinarily be reinstated to the customer's account.",
+        "Reinstated points will generally retain their original validity period.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Where an order is cancelled due to reasons attributable to OWEG or its seller, reasonable arrangements will be made to restore eligible reward benefits, including where necessary an extension of validity.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "10. Reward Points on Returned Products",
+      paragraphs: [
+        "If a customer returns a product:",
+      ],
+      bullets: [
+        "Reward points earned against the returned product will be reversed.",
+        "In case of a partial return, reward points may be adjusted proportionately.",
+        "Reward points redeemed against the returned product will ordinarily be reinstated in proportion to the eligible returned value.",
+        "Where previously earned points have already been redeemed, any necessary reward balance adjustment will be communicated to the customer.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Reward adjustments shall not unfairly reduce the customer's statutory monetary refund entitlement.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "11. Refunds on Orders Purchased Using Reward Points",
+      paragraphs: [
+        "For orders purchased using a combination of reward points and monetary payment:",
+      ],
+      bullets: [
+        "The eligible monetary refund will be processed based on the actual amount paid by the customer.",
+        "Eligible redeemed reward points will be credited back to the customer's rewards account.",
+        "Reward points will not be refunded as cash.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Refund processing will be governed by the OWEG Refund Policy and applicable consumer protection laws.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "12. Referral Rewards",
+      paragraphs: [
+        "OWEG may introduce referral programmes allowing existing customers to earn rewards by inviting new customers.",
+        "Referral rewards are subject to the respective campaign conditions.",
+        "The referred customer must satisfy the applicable new-customer eligibility requirements.",
+        "Referral rewards may become available after the referred customer's first successful eligible purchase and completion of the return period.",
+        "Self-referrals, fake accounts and duplicate registrations for claiming referral benefits are prohibited.",
+        "Referral rewards may be reversed if the qualifying order is cancelled, returned or identified as fraudulent.",
+      ],
+    },
+    {
+      title: "13. Bonus & Promotional Rewards",
+      paragraphs: [
+        "OWEG may offer additional rewards during special occasions, including:",
+      ],
+      bullets: [
+        "First-purchase campaigns.",
+        "Festival sales.",
+        "Birthday and anniversary offers.",
+        "Seasonal promotions.",
+        "Selected brand campaigns.",
+        "Special customer loyalty events.",
+        "App-exclusive promotions.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Bonus reward points may have separate eligibility criteria, redemption restrictions and validity periods.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "14. Non-Eligible Transactions",
+      paragraphs: [
+        "Reward points may not be earned or redeemed against certain transactions, including:",
+      ],
+      bullets: [
+        "Cancelled or unsuccessful orders.",
+        "Returned or refunded products.",
+        "Fraudulent transactions.",
+        "Gift cards and vouchers, unless specifically permitted.",
+        "Shipping and delivery charges.",
+        "COD and other service charges.",
+        "Selected products or categories excluded under promotional conditions.",
+      ],
+    },
+    {
+      title: "15. Reward Points Balance & Transaction History",
+      paragraphs: ["Customers may view their reward points balance and transaction history through their registered OWEG account, wherever the feature is available.", "The rewards dashboard may display:"],
+      bullets: [
+        "Total points earned.",
+        "Available reward points.",
+        "Pending reward points.",
+        "Redeemed reward points.",
+        "Expired reward points.",
+        "Reversed reward points.",
+        "Upcoming expiry dates.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Customers should report any discrepancies in their reward balance to OWEG Customer Support.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "16. Fraudulent Activities & Misuse",
+      paragraphs: [
+        "OWEG strictly prohibits misuse of the Rewards Programme, including:",
+      ],
+      bullets: [
+        "Creating multiple or fake customer accounts.",
+        "Generating fraudulent orders.",
+        "Self-referrals and unauthorized referral activities.",
+        "Manipulating reward calculations.",
+        "Exploiting technical errors.",
+        "Unauthorized transfer or sale of reward points.",
+        "Deliberately misusing cancellation and return facilities to obtain rewards.",
+      ],
+      subsections: [
+        {
+          paragraphs: ["Where misuse is reasonably established, OWEG may reverse improperly earned points, restrict reward privileges, suspend the concerned account or take appropriate legal action.", "Genuine customer returns and complaints shall not automatically be treated as misuse."],
+        },
+      ],
+    },
+    {
+      title: "17. Account Closure & Suspension",
+      paragraphs: [
+        "If a customer voluntarily closes their OWEG account, unused reward points may lapse in accordance with the applicable programme conditions.",
+        "Customers should be informed about the treatment of their available reward balance before voluntary account closure.",
+        "In cases of account suspension, access to reward points may be temporarily restricted pending verification.",
+      ],
+    },
+    {
+      title: "18. Technical Errors & Reward Adjustments",
+      paragraphs: [
+        "In the event of incorrect reward allocation, system errors or duplicate credits, OWEG reserves the right to correct the affected reward balance.",
+        "Customers will be informed of material adjustments wherever reasonably possible.",
+        "Genuinely earned reward points will not be arbitrarily deducted.",
+      ],
+    },
+    {
+      title: "19. Modification or Discontinuation of Rewards Programme",
+      paragraphs: ["OWEG reserves the right to modify, suspend or discontinue the Rewards Programme in accordance with business requirements and applicable laws.", "Changes may include:"],
+      bullets: [
+        "Reward earning rates.",
+        "Redemption values.",
+        "Minimum redemption requirements.",
+        "Maximum redemption limits.",
+        "Eligible products and categories.",
+        "Reward validity periods.",
+        "Promotional benefits.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Material changes will be communicated through appropriate channels. Reasonable notice and redemption opportunities will be provided for existing valid reward balances where applicable.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "20. Privacy & Data Protection",
+      paragraphs: [
+        "Customer information collected or processed in connection with the Rewards Programme will be handled in accordance with the OWEG Privacy Policy and applicable data protection laws.",
+      ],
+    },
+    {
+      title: "21. Governing Law",
+      paragraphs: ["This Rewards & Loyalty Policy shall be governed by the applicable laws of India.", "Nothing in this policy shall restrict the statutory rights and remedies available to customers under applicable consumer protection laws."],
+    },
+    {
+      title: "22. Customer Support",
+      paragraphs: [
+        "For assistance regarding reward points, redemption, expiry, referral benefits or reward-related discrepancies, please contact:",
+      ],
+      subsections: [
+        {
+          title: "OWEG",
+          paragraphs: [
+            "Owned and Operated by:",
+            "Ascent Retechno India Private Limited",
+            "Website: https://www.oweg.in",
+            "Email: owegonline@oweg.in",
+            "Customer Care: +91 8797787877",
+          ],
+        },
+        {
+          paragraphs: [
+            "Shop. Earn. Redeem. Repeat.",
+          ],
+        },
       ],
     },
   ],
+  footer: "Every Purchase Brings You More Rewards with OWEG.",
 };
