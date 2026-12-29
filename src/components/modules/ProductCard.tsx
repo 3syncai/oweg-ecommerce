@@ -29,6 +29,7 @@ export type ProductCardProps = {
   inventory_quantity?: number;
   showImageFallback?: boolean;
   prefetch?: boolean;
+  warmImage?: boolean;
   rating?: number;
   reviewCount?: number;
 };
@@ -57,6 +58,7 @@ export function ProductCard({
   inventory_quantity,
   showImageFallback = true,
   prefetch,
+  warmImage,
   rating,
   reviewCount,
 }: ProductCardProps) {
@@ -99,7 +101,10 @@ export function ProductCard({
               <span>Image unavailable</span>
             </div>
           ) : (
-            <Image src={image} alt={name} fill className={`${styles.image} ${isOutOfStock ? styles.unavailable : ""}`} sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 20vw" onError={showImageFallback ? () => setFailedImage(image) : undefined} />
+            <Image src={image} alt={name} fill className={`${styles.image} ${isOutOfStock ? styles.unavailable : ""}`}
+              loading={warmImage ? "eager" : "lazy"} fetchPriority={warmImage ? "low" : undefined}
+              sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 20vw"
+              onError={showImageFallback ? () => setFailedImage(image) : undefined} />
           )}
           {isOutOfStock && <span className={styles.stockBadge}>Out of stock</span>}
         </ProductLink>
