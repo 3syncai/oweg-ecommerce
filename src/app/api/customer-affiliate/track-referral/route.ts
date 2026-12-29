@@ -26,8 +26,8 @@ const DATABASE_URL = process.env.DATABASE_URL
 export async function POST(req: NextRequest) {
     if (!DATABASE_URL) {
         return NextResponse.json(
-            { error: "Database configuration missing" },
-            { status: 500 }
+            { error: "We can’t save your affiliate code right now. Please try again." },
+            { status: 503 }
         )
     }
 
@@ -125,11 +125,8 @@ export async function POST(req: NextRequest) {
         await pool.end().catch(() => { })
         console.error("[customer-affiliate/track-referral] DB error:", error)
         return NextResponse.json(
-            {
-                error: "Database error",
-                details: error instanceof Error ? error.message : String(error),
-            },
-            { status: 500 }
+            { error: "We can’t save your affiliate code right now. Please try again." },
+            { status: 503 }
         )
     }
 }

@@ -10,7 +10,6 @@ import { Minus, Plus, Trash2, ShoppingBag, ChevronUp, ChevronDown, Loader2 } fro
 import { useIsMutating } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useCart } from "@/hooks/useCart";
 import { useOnlineStatus, useSlowPending } from "@/hooks/useOnlineStatus";
 import { CART_MUTATION_KEY, useUpdateCartLineItem, useRemoveCartLineItem } from "@/hooks/useCartMutations";
@@ -20,11 +19,7 @@ import {
   toMajorUnits,
   ZERO_DECIMAL_CURRENCIES,
 } from "@/lib/cart-helpers";
-import {
-  notifyActionError,
-  notifyCouponCheckoutOnly,
-  notifyCouponInvalid,
-} from "@/lib/notifications";
+import { notifyActionError } from "@/lib/notifications";
 import { calculateStatewiseShipping } from "@/lib/shipping-rules";
 import { warmRazorpayCheckout } from "@/lib/razorpay-warmup";
 import styles from "@/components/shopping/Shopping.module.css";
@@ -437,7 +432,6 @@ const Cart: React.FC = () => {
   const online = useOnlineStatus();
   const loading = online && (cart.isPending || (pendingWrites && cartItems.length === 0));
   const slow = useSlowPending(loading);
-  const [couponCode, setCouponCode] = useState("");
 
   const updateQuantity = async (lineId: string, quantity: number, label: string) => {
     if (quantity < 1 || pendingWrites) return;
@@ -448,33 +442,6 @@ const Cart: React.FC = () => {
     if (pendingWrites) return;
     try { await remove.mutateAsync({ lineId: item.id, label: item.name }); }
     catch (error) { notifyActionError("Unable to remove item", error instanceof Error ? error.message : "Please try again."); }
-  };
-
-  const handleApplyCoupon = (): void => {
-    const trimmed = couponCode.trim();
-    if (!trimmed) {
-      notifyCouponInvalid();
-      return;
-    }
-    const upper = trimmed.toUpperCase();
-    const isOweg10 = upper === "OWEG10";
-    if (isOweg10) {
-      notifyCouponCheckoutOnly(trimmed);
-      if (typeof window !== "undefined") {
-        window.location.href = "/checkout";
-      }
-      return;
-    }
-    // Other Medusa promo codes (e.g. OWEG50) are applied on checkout.
-    notifyCouponCheckoutOnly(trimmed);
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.setItem("oweg_pending_promo", upper);
-      } catch {
-        // ignore
-      }
-      window.location.href = "/checkout";
-    }
   };
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -658,8 +625,6 @@ const Cart: React.FC = () => {
 
   const cartCard =
     styles.card;
-  const cartField =
-    "h-11 rounded-xl border-slate-200/90 bg-white shadow-none transition-[border-color,box-shadow] placeholder:text-slate-400 focus-visible:border-[var(--oweg-green)] focus-visible:ring-[3px] focus-visible:ring-[var(--oweg-green)]/20";
   const cartCta =
     surface.primary;
   const cartOutline =
@@ -848,28 +813,6 @@ const Cart: React.FC = () => {
               <div className="flex flex-wrap gap-3">
                 <Button asChild variant="outline" className={`px-5 py-3 h-11 ${cartOutline}`}>
                   <Link href="/">Return to shop</Link>
-                </Button>
-                <Button
-                  variant="outline"
-                  className={`px-5 py-3 h-11 ${cartOutline}`}
-                  disabled={pendingWrites || cart.isFetching}
-                  onClick={() => void cart.refetch()}
-                >
-                  Update cart
-                </Button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-                <Input
-                  aria-label="Coupon code"
-                  type="text"
-                  placeholder="Coupon code"
-                  value={couponCode}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCouponCode(e.target.value)}
-                  className={`flex-1 ${cartField}`}
-                />
-                <Button className={`${cartCta} px-6 h-11 shrink-0`} onClick={handleApplyCoupon}>
-                  Apply coupon
                 </Button>
               </div>
 

@@ -1,6 +1,7 @@
 import {creditReferralCoinsForOrder} from "../../my-medusa-store/src/lib/referral-wallet-settlement";
 import type { PoolClient } from "pg"
 import { getPool } from "@/lib/wallet-ledger"
+import { CUSTOMER_AFFILIATE_COIN_RATE, productCoins } from "@/lib/wallet-policy"
 
 /**
  * Customer-Affiliate ("?ref=" / customer_referrer) coin lifecycle helpers.
@@ -17,8 +18,6 @@ import { getPool } from "@/lib/wallet-ledger"
  * Independent from `affiliate_commission_log` (the agent-side commission
  * system) — that flow is left untouched.
  */
-
-const COMMISSION_RATE = 0.10 // 10% of product price
 
 type LineItem = {
     line_item_id: string
@@ -46,7 +45,8 @@ async function fetchOrderLineItems(orderId: string): Promise<{
          FROM "order" o
          JOIN order_item oi      ON oi.order_id = o.id
          JOIN order_line_item oli ON oli.id    = oi.item_id
-         WHERE o.id = $1`,
+         WHERE o.id = $1 AND oi.version = o.version
+           AND oi.deleted_at IS NULL AND oli.deleted_at IS NULL`,
         [orderId]
     )
 
@@ -188,9 +188,9 @@ export async function logPendingCoinsForOrder(orderId: string): Promise<{
                 continue
             }
             const lineTotal = item.unit_price_rupees * item.quantity
-            const coins = +(lineTotal * COMMISSION_RATE).toFixed(2)
+            const coins = productCoins(lineTotal, CUSTOMER_AFFILIATE_COIN_RATE)
             if (coins <= 0) continue
-            const reason = `10% on ${item.product_name || "product"} (qty ${item.quantity})`
+            const reason = `${CUSTOMER_AFFILIATE_COIN_RATE * 100}% on ${item.product_name || "product"} (qty ${item.quantity})`
             await client.query(
                 `INSERT INTO customer_referrer_coins_log
                    (affiliate_customer_id, refer_code, referred_customer_id,

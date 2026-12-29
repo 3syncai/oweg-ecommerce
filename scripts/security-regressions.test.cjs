@@ -20,6 +20,8 @@ function harness({ signedIn = false, sessionFailure = false, sessionId = 'cus_ow
     if (sql.includes('SELECT 1 FROM affiliate_user')) return { rows: [] };
     if (sql.includes('FROM affiliate_user') || sql.includes('UNION SELECT')) return { rows: [{ id: 'agent_1' }] };
     if (sql.includes('SELECT email, first_name')) return { rows: [customer] };
+    if (sql.includes('FROM product_variant WHERE id')) return { rows: [{ product_id: 'prod_used' }] };
+    if (sql.includes('SELECT DISTINCT product_id')) return { rows: [{ product_id: 'prod_used' }] };
     if (sql.includes('FROM customer_referrer') && !sql.includes('coins_log') && !sql.includes('referrals')) return { rows: registered ? [{ id: 'ref_1', customer_id: sql.includes('UPPER(refer_code)') ? 'cus_affiliate' : sessionId, refer_code: 'AFF', is_active: affiliateActive, earned_coins: 0, pending_coins: 0 }] : [] };
     if (sql.includes('INSERT INTO customer_referrer ')) return { rows: [{ id: 'ref_new', customer_id: sessionId, refer_code: params[1], earned_coins: 0, pending_coins: 0 }] };
     if (sql.includes('COUNT(*) as total')) return { rows: [{ total: 0 }] };
@@ -134,6 +136,39 @@ test('customer validation remains public for generic codes but protects redempti
   assert.equal(response.body.valid, true);
   assert.equal(h.calls.queries.some(call => call.sql.includes('coins_log')), false);
 });
+test('Buy Now resolves a variant before checking whether the affiliate code was already used', async () => {
+  const h = harness({ signedIn: true });
+  const handler = h.load('src/app/api/customer-affiliate/validate/route.ts');
+  const response = await handler.GET(h.request({ search: '?code=AFF&variant_id=variant_used' }));
+  assert.equal(response.body.valid, false);
+  assert.equal(response.body.blocked_product_ids[0], 'prod_used');
+  assert.equal(h.calls.queries.find(call => call.sql.includes('FROM product_variant')).params[0], 'variant_used');
+});
+
+test('affiliate validation explains invalid, inactive and self-referral codes without tracking them', async () => {
+  for (const [options, message] of [
+    [{ registered: false }, /not found/i],
+    [{ affiliateActive: false }, /no longer active/i],
+    [{ sessionId: 'cus_affiliate' }, /your own affiliate code/i],
+  ]) {
+    const h = harness({ signedIn: true, ...options });
+    const result = await h.load('src/app/api/customer-affiliate/validate/route.ts').GET(h.request({ search: '?code=AFF' }));
+    assert.equal(result.body.valid, false);
+    assert.match(result.body.message, message);
+    assert.equal(h.calls.queries.some(call => call.sql.includes('INSERT')), false);
+  }
+});
+
+test('affiliate validation blocks a mixed cart only when it includes a previously used product', async () => {
+  const h = harness({ signedIn: true });
+  const handler = h.load('src/app/api/customer-affiliate/validate/route.ts');
+  const mixed = await handler.GET(h.request({ search: '?code=AFF&product_ids=prod_new,prod_used' }));
+  assert.equal(mixed.body.valid, false);
+  assert.match(mixed.body.message, /already used/i);
+  const fresh = await handler.GET(h.request({ search: '?code=AFF&product_ids=prod_new' }));
+  assert.equal(fresh.body.valid, true);
+});
+
 test('signed-in validation cannot use another customer query parameter', async () => {
   const h = harness({ signedIn: true });
   const result = await h.load('src/app/api/customer-affiliate/validate/route.ts').GET(h.request({ search: '?code=AFF&customer_id=cus_victim' }));

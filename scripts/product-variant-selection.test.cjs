@@ -51,6 +51,7 @@ const Summary=load('src/app/productDetail/components/ProductSummary.tsx',{
   'lucide-react':new Proxy({},{get:()=>()=>null}),
   '@/lib/medusa':{isVariantPurchasable:v=>v.inventory_quantity>0,resolveColorImageUrls:()=>[]},
   '@/lib/flash-sale-display':load('src/lib/flash-sale-display.ts'),
+  '@/lib/wallet-policy':load('src/lib/wallet-policy.ts'),
   '@/lib/product-variant-selection':selection,
   '@/components/flash-sale/FlashSaleBadge':{FlashSaleBadge:()=>null},
   '../ProductDetail.module.css':new Proxy({},{get:(_,key)=>String(key)}),

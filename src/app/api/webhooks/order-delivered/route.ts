@@ -6,8 +6,6 @@ import { canAwardOrderLevelRewards } from "@/lib/vendor-order-delivery-gate"
 
 export const dynamic = "force-dynamic"
 
-const COIN_EARNING_RATE = 0.01 // 1% of order total
-
 /**
  * POST /api/webhooks/order-delivered
  *
@@ -72,25 +70,6 @@ export async function POST(req: NextRequest) {
                 })
             }
 
-            const summaryResult = await pool.query(
-                `SELECT totals
-                 FROM order_summary
-                 WHERE order_id = $1
-                 ORDER BY created_at DESC
-                 LIMIT 1`,
-                [orderId]
-            )
-            const totals = summaryResult.rows[0]?.totals as
-                | { current_order_total?: number; paid_total?: number; original_order_total?: number }
-                | undefined
-            const totalRupees = Number(
-                totals?.current_order_total ??
-                totals?.paid_total ??
-                totals?.original_order_total ??
-                0
-            )
-            const totalMinor = Math.round(totalRupees * 100)
-
             if (!customerId) {
                 return NextResponse.json({
                     success: true,
@@ -99,26 +78,14 @@ export async function POST(req: NextRequest) {
                 })
             }
 
-            const coinsMinor = Math.round(totalMinor * COIN_EARNING_RATE)
-            let earnResult = { applied: false, actual_balance: 0 };
-
-            const existingEarn = await pool.query(
-                `SELECT id FROM wallet_ledger WHERE order_id = $1 AND type = 'EARN' LIMIT 1`,
-                [orderId]
-            );
-
-            if (coinsMinor > 0 && !existingEarn.rows[0]) {
-                const expiryDate = new Date()
-                expiryDate.setFullYear(expiryDate.getFullYear() + 1)
-
-                earnResult = await earnCoins({
-                    customerId,
-                    orderId,
-                    amountMinor: coinsMinor,
-                    expiresAt: expiryDate.toISOString(),
-                    metadata: { reason: "delivery_reward" }
-                })
-            }
+            const expiryDate = new Date()
+            expiryDate.setFullYear(expiryDate.getFullYear() + 1)
+            const earnResult = await earnCoins({
+                customerId,
+                orderId,
+                expiresAt: expiryDate.toISOString(),
+                metadata: { reason: "delivery_reward" }
+            })
 
             // Partner/admin commissions stay pending through the longest admin
             // category return/replacement window, measured from delivery.
@@ -204,7 +171,7 @@ export async function POST(req: NextRequest) {
                 success: true,
                 message: `Awarded coins for order ${orderId}`,
                 activated: earnResult.applied,
-                amount: coinsMinor / 100,
+                amount: earnResult.amountMinor / 100,
                 customer_id: customerId,
                 affiliate_commission: affiliateCommissionTotal,
                 customer_affiliate: customerAffiliateResult,

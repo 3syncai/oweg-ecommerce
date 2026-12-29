@@ -23,8 +23,8 @@ export async function GET(req: NextRequest) {
 
     if (!DATABASE_URL) {
         return NextResponse.json(
-            { error: "Database configuration missing" },
-            { status: 500 }
+            { error: "We couldn’t load your affiliate dashboard. Please try again." },
+            { status: 503 }
         )
     }
 
@@ -155,11 +155,8 @@ export async function GET(req: NextRequest) {
         await pool.end().catch(() => { })
         console.error("[customer-affiliate/stats] DB error:", error)
         return NextResponse.json(
-            {
-                error: "Database error",
-                details: error instanceof Error ? error.message : String(error),
-            },
-            { status: 500 }
+            { error: "We couldn’t load your affiliate dashboard. Please try again." },
+            { status: 503 }
         )
     }
 }

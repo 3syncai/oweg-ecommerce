@@ -14,7 +14,6 @@ import {
   Coins,
   Copy,
   Hourglass,
-  Link2,
   Loader2,
   RefreshCcw,
   RotateCcw,
@@ -24,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthProvider";
+import { CUSTOMER_AFFILIATE_COIN_RATE, productCoins } from "@/lib/wallet-policy";
 
 type AffiliateStats = {
   is_affiliate: boolean;
@@ -74,7 +74,7 @@ type AffiliateProduct = {
 };
 
 function formatCoins(n: number) {
-  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
 }
 
 function formatINR(n: number) {
@@ -106,10 +106,6 @@ type ProductsPage = { products: AffiliateProduct[]; count: number };
 
 const PRODUCT_PAGE_SIZE = 40;
 
-// Commission rate the C2C affiliate earns per delivered order line.
-// Keep in sync with COMMISSION_RATE in src/lib/customer-affiliate-coins.ts.
-const AFFILIATE_COMMISSION_RATE = 0.10;
-
 const statsFetcher = async ([, customerId]: StatsFetchKey): Promise<AffiliateStats> => {
   const res = await fetch("/api/customer-affiliate/stats", {
     headers: { "x-customer-id": customerId },
@@ -117,7 +113,9 @@ const statsFetcher = async ([, customerId]: StatsFetchKey): Promise<AffiliateSta
     cache: "no-store",
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data?.error || "Failed to load stats");
+  if (!res.ok || typeof data?.is_affiliate !== "boolean" || (data.is_affiliate && !data.refer_code)) {
+    throw new Error("Failed to load stats");
+  }
   return data as AffiliateStats;
 };
 
@@ -133,9 +131,9 @@ const productsPageFetcher = async (
     { cache: "no-store" }
   );
   const data = await res.json();
-  if (!res.ok) throw new Error(data?.error || "Failed to load products");
+  if (!res.ok || !Array.isArray(data?.products)) throw new Error("Failed to load products");
   return {
-    products: (data.products || []) as AffiliateProduct[],
+    products: data.products as AffiliateProduct[],
     count: typeof data.count === "number" ? data.count : 0,
   };
 };
@@ -182,11 +180,11 @@ export default function AffiliateCustomerDashboard() {
   const { customer, initializing } = useAuth();
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const origin = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    return window.location.origin;
-  }, []);
+  const [copyFallback, setCopyFallback] = useState<string | null>(null);
+  const copyDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (copyFallback) copyDialog.current?.showModal();
+  }, [copyFallback]);
 
   const {
     data: stats,
@@ -201,7 +199,6 @@ export default function AffiliateCustomerDashboard() {
       refreshInterval: 15000,
       revalidateOnFocus: true,
       revalidateOnReconnect: true,
-      keepPreviousData: true,
     }
   );
 
@@ -228,6 +225,8 @@ export default function AffiliateCustomerDashboard() {
 
   const {
     data: productPage,
+    error: productsError,
+    mutate: refreshProducts,
     isLoading: productsLoading,
     isValidating: productsValidating,
   } = useSWR<ProductsPage, Error, ProductsPageKey>(
@@ -240,7 +239,6 @@ export default function AffiliateCustomerDashboard() {
     productsPageFetcher,
     {
       revalidateOnFocus: false,
-      keepPreviousData: true,
     }
   );
 
@@ -294,23 +292,8 @@ export default function AffiliateCustomerDashboard() {
 
   const referCode = stats?.refer_code || "";
 
-  const buildShareLink = useCallback(
-    (product?: { handle?: string | null; id?: string | null } | null) => {
-      if (!referCode) return "";
-      if (!product || (!product.handle && !product.id)) {
-        return `${origin}/?ref=${encodeURIComponent(referCode)}`;
-      }
-      const slug = product.handle || product.id || "";
-      const params = new URLSearchParams();
-      if (product.id) params.set("id", product.id);
-      params.set("ref", referCode);
-      return `${origin}/productDetail/${encodeURIComponent(slug)}?${params.toString()}`;
-    },
-    [origin, referCode]
-  );
-
   const copyText = async (key: string, text: string) => {
-    if (!text) return;
+    setCopyFallback(null);
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
@@ -318,11 +301,19 @@ export default function AffiliateCustomerDashboard() {
         setCopiedKey((curr) => (curr === key ? null : curr));
       }, 1400);
     } catch {
-      /* ignore */
+      setCopiedKey(null);
+      setCopyFallback(text);
     }
   };
 
-  if (initializing || (statsLoading && !stats)) {
+  const copyProductLink = (product: AffiliateProduct) => {
+    const slug = product.handle || product.id;
+    const params = new URLSearchParams({ id: product.id, ref: referCode });
+    const link = `${window.location.origin}/productDetail/${encodeURIComponent(slug)}?${params}`;
+    void copyText(`prod-${product.id}`, link);
+  };
+
+  if (initializing || (statsLoading && !stats) || stats?.is_affiliate === false) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
@@ -333,7 +324,9 @@ export default function AffiliateCustomerDashboard() {
   if (!stats) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <p className="text-gray-700 mb-4">{error?.message || "Could not load your affiliate data."}</p>
+        <p className="text-gray-700 mb-4" role="alert">We couldn’t load your affiliate dashboard.</p>
+        <button type="button" className="min-h-11 px-4 font-semibold text-[#145448] underline"
+          onClick={() => void refreshStats()} disabled={statsValidating}>Try again</button>
         <Link
           href="/affiliates"
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 text-white px-5 py-3 text-sm font-semibold"
@@ -369,8 +362,11 @@ export default function AffiliateCustomerDashboard() {
             </p>
           </div>
           <button
-            onClick={() => void refreshStats()}
-            disabled={statsValidating}
+            onClick={() => {
+              void refreshStats();
+              void refreshProducts();
+            }}
+            disabled={statsValidating || productsValidating}
             aria-label="Refresh affiliate dashboard"
             className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white sm:px-4 text-sm font-semibold hover:bg-gray-50 disabled:opacity-60"
           >
@@ -379,12 +375,13 @@ export default function AffiliateCustomerDashboard() {
           </button>
         </header>
 
+        {error && <p role="alert" className="text-sm text-red-700">We couldn’t refresh your stats. Showing the last available results.</p>}
         {/* Referral code card */}
         <section className="rounded-2xl border border-emerald-900/15 bg-white p-4 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs uppercase tracking-wider text-emerald-700 font-semibold mb-1">
-                Your Referral Code
+                Your Affiliate Code
               </p>
               <p className="font-mono text-2xl sm:text-3xl break-all tracking-wider font-semibold text-[#145448]">
                 {referCode}
@@ -393,6 +390,7 @@ export default function AffiliateCustomerDashboard() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                disabled={!referCode}
                 onClick={() => copyText("code", referCode)}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#145448] text-white px-3 sm:px-4 text-sm font-semibold hover:bg-[#103f37] transition-colors"
               >
@@ -406,24 +404,9 @@ export default function AffiliateCustomerDashboard() {
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={() => copyText("link", buildShareLink())}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-900/20 bg-white text-[#145448] px-3 sm:px-4 text-sm font-semibold hover:bg-emerald-50 transition-colors"
-              >
-                {copiedKey === "link" ? (
-                  <>
-                    <Check className="w-4 h-4" /> Link copied
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="w-4 h-4" /> Copy share link
-                  </>
-                )}
-              </button>
             </div>
           </div>
-          <p className="mt-3 text-sm text-gray-600">Share your link with a friend so they can apply your code at checkout.</p>
+          <p className="mt-3 text-sm text-gray-600">Friends can enter your code under Affiliate Code at checkout, or use a product link from below.</p>
         </section>
 
         {/* Stats cards */}
@@ -593,12 +576,12 @@ export default function AffiliateCustomerDashboard() {
                 <p className="text-xs text-gray-500">
                   Tap a card to copy its referral link. You earn{" "}
                   <span className="font-semibold text-emerald-700">
-                    {Math.round(AFFILIATE_COMMISSION_RATE * 100)}%
+                    {CUSTOMER_AFFILIATE_COIN_RATE * 100}%
                   </span>{" "}
                   in coins when a referred customer&apos;s order is delivered.
                 </p>
               </div>
-              {totalProductCount > 0 && (
+              {totalProductCount > 0 && !productsError && (
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-3 py-1">
                     {debouncedSearch
@@ -639,7 +622,13 @@ export default function AffiliateCustomerDashboard() {
             </div>
           </div>
 
-          {productsLoading && products.length === 0 ? (
+          {productsError ? (
+            <div className="p-8 text-center text-sm text-gray-700" role="alert">
+              <p>We couldn’t load products for sharing.</p>
+              <button type="button" disabled={productsValidating} onClick={() => void refreshProducts()}
+                className="mt-2 min-h-11 font-semibold text-[#145448] underline">Try again</button>
+            </div>
+          ) : productsLoading && products.length === 0 ? (
             <ProductSkeletonGrid count={PRODUCT_PAGE_SIZE} />
           ) : products.length === 0 ? (
             <div className="p-10 text-center text-sm text-gray-600">
@@ -666,13 +655,13 @@ export default function AffiliateCustomerDashboard() {
             <>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4 p-2 sm:p-6">
                 {products.map((p) => {
-                  const link = buildShareLink({ handle: p.handle, id: p.id });
                   const key = `prod-${p.id}`;
                   return (
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => copyText(key, link)}
+                      disabled={!referCode}
+                      onClick={() => copyProductLink(p)}
                       className="group relative text-left rounded-2xl border border-gray-100 bg-white overflow-hidden hover:border-emerald-300 hover:shadow-md transition"
                     >
                       <div className="relative h-36 sm:h-40 bg-gray-50 overflow-hidden">
@@ -708,8 +697,9 @@ export default function AffiliateCustomerDashboard() {
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <p className="text-emerald-700 font-semibold text-sm">
-                            {formatINR(p.price || 0)}
+                            {p.price > 0 ? formatINR(p.price) : "Price unavailable"}
                           </p>
+                          {p.price > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
                             <Image
                               src="/uploads/coin/coin.png"
@@ -719,12 +709,11 @@ export default function AffiliateCustomerDashboard() {
                               className="w-3.5 h-3.5 object-contain"
                               aria-hidden
                             />
-                            +{formatCoins(Math.round((p.price || 0) * AFFILIATE_COMMISSION_RATE))}
+                            +{formatCoins(productCoins(p.price || 0, CUSTOMER_AFFILIATE_COIN_RATE))}
                           </span>
+                          )}
                         </div>
-                        <p className="text-xs text-gray-600">
-                          Estimated coins
-                        </p>
+                        {p.price > 0 && <p className="text-xs text-gray-600">Estimated coins</p>}
                       </div>
                     </button>
                   );
@@ -787,6 +776,17 @@ export default function AffiliateCustomerDashboard() {
             </>
           )}
         </section>
+        <dialog ref={copyDialog} onClose={() => setCopyFallback(null)}
+          aria-labelledby="copy-heading" className="m-auto w-[90%] max-w-md rounded-2xl p-5 backdrop:bg-black/40">
+          <h2 id="copy-heading" className="font-semibold">Copy manually</h2>
+          <p className="mt-1 text-sm text-gray-600">Automatic copying is unavailable. Select the text below to copy it.</p>
+          <input readOnly aria-label="Text to copy" value={copyFallback || ""}
+            onFocus={(event) => event.currentTarget.select()}
+            onClick={(event) => event.currentTarget.select()}
+            className="mt-4 w-full rounded-xl border border-gray-300 p-3" />
+          <button type="button" className="mt-3 min-h-11 font-semibold text-[#145448]"
+            onClick={() => copyDialog.current?.close()}>Close</button>
+        </dialog>
       </div>
     </div>
   );
