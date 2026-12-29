@@ -36,7 +36,6 @@ export function resolveConfiguredS3ImageHosts(): string[] {
   // Static property access required for Next.js env inlining (local + production).
   addUrlHost(process.env.S3_FILE_URL);
   addUrlHost(process.env.NEXT_PUBLIC_S3_FILE_URL);
-  addUrlHost(process.env.NEXT_PUBLIC_PRODUCT_THUMBNAIL_BASE_URL);
 
   const bucket = process.env.S3_BUCKET?.trim();
   const region = (process.env.S3_REGION || "ap-south-1").trim();
