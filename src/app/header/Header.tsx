@@ -151,6 +151,47 @@ const isCategoryActive = (pathname: string | null, handle?: string) => {
   return pathname === href || pathname.startsWith(`${href}/`);
 };
 
+function DepartmentList({ children, maxHeight, onWheel }: {
+  children: React.ReactNode;
+  maxHeight: number;
+  onWheel: React.WheelEventHandler<HTMLDivElement>;
+}) {
+  const list = React.useRef<HTMLDivElement>(null);
+  const thumb = React.useRef<HTMLSpanElement>(null);
+  const updateIndicator = React.useCallback(() => {
+    const node = list.current;
+    const indicator = thumb.current;
+    if (!node || !indicator) return;
+    const { clientHeight, scrollHeight, scrollTop } = node;
+    // Overlay scrollbars disappear when idle. Keep the position visible in those browsers.
+    const show = scrollHeight > clientHeight && node.offsetWidth === node.clientWidth;
+    indicator.hidden = !show;
+    if (!show) return;
+    const height = Math.max(24, clientHeight * clientHeight / scrollHeight);
+    indicator.style.height = `${height}px`;
+    indicator.style.top = `${scrollTop / (scrollHeight - clientHeight) * (clientHeight - height)}px`;
+  }, []);
+  React.useLayoutEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    updateIndicator();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateIndicator);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [children, updateIndicator]);
+
+  return (
+    <div className={navStyles.departmentsColumn}>
+      <div ref={list} className={`${navStyles.departmentsList} min-h-0 space-y-1 pr-2`}
+        style={{ maxHeight }} onWheel={onWheel} onScroll={updateIndicator}>
+        {children}
+      </div>
+      <span ref={thumb} className={navStyles.departmentThumb} aria-hidden="true" hidden />
+    </div>
+  );
+}
+
 const Header: React.FC = () => {
   const { count: cartCount, refresh: refreshCart } = useCartSummary();
   const { customer, initializing } = useAuth();
@@ -1294,14 +1335,7 @@ const Header: React.FC = () => {
             </div>
           </div>
           <div className={navStyles.departmentsBody}>
-          <div
-            className={`${navStyles.departmentsList} min-h-0 space-y-1 pr-1 scrollbar-hide`}
-            style={{
-              maxHeight: `${listHeight}px`,
-              overflowY: "auto",
-            }}
-            onWheel={handleMenuWheel}
-          >
+          <DepartmentList maxHeight={listHeight} onWheel={handleMenuWheel}>
             {navCatsLoading && allDesktopCategories.length === 0 ? (
               <div className="px-3 py-2 text-sm text-gray-500">Loading categories…</div>
              ) : allDesktopCategories.length ? (
@@ -1330,7 +1364,7 @@ const Header: React.FC = () => {
             ) : navCatsEmpty ? (
               <div className="px-3 py-2 text-sm text-gray-500">No additional categories</div>
             ) : null}
-          </div>
+          </DepartmentList>
           {preview && (
             <div className={navStyles.departmentPreview}>
               <div className={navStyles.previewHeading}>

@@ -69,7 +69,30 @@
 .departmentLink:hover { background: #f0f5e9; }
 .departmentLink[data-preview-active="true"] { background: #edf4e6; color: #385923; }
 .departmentsBody { display: grid; grid-template-columns: minmax(200px, .85fr) minmax(0, 1.5fr); min-height: 0; }
-.departmentsList { border-right: 1px solid #e7ecdf; }
+.departmentsColumn {
+  position: relative;
+  min-height: 0;
+  border-right: 1px solid #e7ecdf;
+}
+.departmentsList {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #97b483 #f0f5e9;
+  overscroll-behavior: contain;
+}
+.departmentThumb {
+  position: absolute;
+  right: 1px;
+  width: 5px;
+  border-radius: 8px;
+  background: #97b483;
+  pointer-events: none;
+}
+.departmentsList::-webkit-scrollbar { width: 6px; }
+.departmentsList::-webkit-scrollbar-track { background: #f0f5e9; border-radius: 8px; }
+.departmentsList::-webkit-scrollbar-thumb { background: #97b483; border-radius: 8px; }
+.departmentsList::-webkit-scrollbar-thumb:hover { background: #668c4d; }
 .departmentPreview { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 8px 6px 20px; }
 .previewHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .previewHeading p { font-size: 15px; font-weight: 600; }
