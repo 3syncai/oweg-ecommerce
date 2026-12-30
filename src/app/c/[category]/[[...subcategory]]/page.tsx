@@ -36,17 +36,12 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { category, subcategory } = await params;
   const decodedCategory = safeDecode(category) || "";
-  const decodedSubcat = safeDecode(subcategory?.[0]);
-  const canonicalPath = categorySitemapPath([
+  const handles = [
     decodedCategory,
     ...(subcategory || []).map((part) => safeDecode(part) || part),
-  ]);
-  const categoryTitle = decodedCategory.replace(/-/g, " ");
-  const subcatTitle = decodedSubcat?.replace(/-/g, " ");
-
-  const title = subcatTitle
-    ? `${subcatTitle} - ${categoryTitle}`
-    : categoryTitle;
+  ];
+  const canonicalPath = categorySitemapPath(handles);
+  const title = handles.reverse().map(handle => handle.replace(/-/g, " ")).join(" - ");
 
   return {
     title,
@@ -61,40 +56,29 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   const query = await searchParams;
   const decodedCategoryParam = safeDecode(categoryParam) || categoryParam;
 
-  // Find the main category (server-side)
-  const category = await findCategoryByTitleOrHandle(decodedCategoryParam);
+  let category = await findCategoryByTitleOrHandle(decodedCategoryParam);
 
   if (!category) {
     notFound();
   }
 
-  // Get subcategories for the main category
-  const subcategories = category.category_children || [];
-
-  // If a subcategory is selected, find it (allow nested categories via handle lookup)
-  let selectedSubcategory = undefined;
-  if (subcategoryParam && subcategoryParam.length > 0) {
-    const subcatHandle = safeDecode(subcategoryParam[0]) || subcategoryParam[0];
-    selectedSubcategory =
-      subcategories.find(
-        (sub) => sub.handle === subcatHandle || sub.id === subcatHandle,
-      ) || (await findCategoryByTitleOrHandle(subcatHandle));
-
-    if (!selectedSubcategory) {
-      notFound();
-    }
+  // Saved links can contain the full category chain, including child IDs.
+  for (const segment of subcategoryParam ?? []) {
+    const handle = safeDecode(segment) || segment;
+    category = category.category_children?.find(
+      child => child.handle === handle || child.id === handle,
+    ) ?? await findCategoryByTitleOrHandle(handle);
+    if (!category) notFound();
   }
 
-  const activeCategoryId = selectedSubcategory?.id || category.id;
-  const includeSubcategories = !selectedSubcategory;
   const pageRaw = Number(firstParam(query.page) || "1");
   const requestedPage = Number.isSafeInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1;
   const dealsOnly = firstParam(query.deals) === "1";
   const pageOffset = (requestedPage - 1) * PRODUCTS_PER_PAGE;
 
   const initialProducts = await buildCategoryProductsPage({
-    categoryId: activeCategoryId,
-    includeSubcategories,
+    categoryId: category.id,
+    includeSubcategories: true,
     limit: PRODUCTS_PER_PAGE,
     offset: pageOffset,
     priceMin: parseCategoryPrice(firstParam(query.price_min)),
@@ -107,10 +91,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   return (
     <CategoryPageClient
       category={category}
-      subcategories={subcategories}
-      selectedSubcategory={selectedSubcategory}
-      categoryHandle={categoryParam}
-      subcategoryHandle={subcategoryParam?.[0]}
+      categoryHandle={category.handle || safeDecode(subcategoryParam?.at(-1)) || decodedCategoryParam}
       initialProducts={initialProducts}
     />
   );

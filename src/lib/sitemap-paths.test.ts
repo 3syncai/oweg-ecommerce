@@ -2,10 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   categorySitemapPath,
+  getChildCategoryHref,
   PRESSURE_COOKER_CANONICAL_PATH,
   PRESSURE_COOKER_LEGACY_PATHS,
   pressureCookerRedirectRows,
 } from "./sitemap-paths.ts";
+
+test("child links use the same category route from every parent", () => {
+  const child = { id: "kids", handle: "clothing-kids-wear" };
+  assert.equal(getChildCategoryHref("clothing", child), "/c/clothing-kids-wear");
+  assert.equal(getChildCategoryHref("clothing", { id: "kids" }), "/c/clothing/kids");
+  assert.equal(getChildCategoryHref("kitchen-appliances", {
+    id: "cooker", handle: "kitchen-appliances-pressure-cooker",
+  }), PRESSURE_COOKER_CANONICAL_PATH);
+});
 
 test("category sitemap paths encode ampersands in every dynamic segment", () => {
   assert.equal(
