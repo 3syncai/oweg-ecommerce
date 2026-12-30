@@ -32,7 +32,7 @@ type QueueItem = {
 }
 
 type Courier = {
-  provider?: "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax"
+  provider?: "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax" | "velocity"
   courier_id: number
   courier_name: string
   courier_service?: string | null
@@ -50,6 +50,7 @@ function providerLabel(provider?: string | null) {
   if (provider === "ekart") return "Ekart"
   if (provider === "xpressbees") return "Xpressbees"
   if (provider === "shadowfax") return "Shadowfax"
+  if (provider === "velocity") return "Velocity"
   if (provider === "itl") return "ITL"
   return provider || "ITL"
 }

@@ -3,6 +3,7 @@ import { EkartProvider } from "./ekart"
 import { ItlProvider } from "./itl"
 import { ShadowfaxProvider } from "./shadowfax"
 import { ShiprocketEasyShipProvider } from "./shiprocket-adapter"
+import { VelocityProvider } from "./velocity"
 import { XpressbeesProvider } from "./xpressbees"
 import {
   getConfiguredEasyShipProviderName,
@@ -50,6 +51,12 @@ export function shadowfaxCredentialsConfigured() {
   )
 }
 
+export function velocityCredentialsConfigured() {
+  return Boolean(
+    String(process.env.VELOCITY_API_TOKEN || process.env.VELOCITY_TOKEN || process.env.VELOCITY_API_KEY || "").trim()
+  )
+}
+
 export function configuredEasyShipProviders(): EasyShipProviderName[] {
   const configured: EasyShipProviderName[] = []
   if (
@@ -62,6 +69,7 @@ export function configuredEasyShipProviders(): EasyShipProviderName[] {
   if (ekartCredentialsConfigured()) configured.push("ekart")
   if (xpressbeesCredentialsConfigured()) configured.push("xpressbees")
   if (shadowfaxCredentialsConfigured()) configured.push("shadowfax")
+  if (velocityCredentialsConfigured()) configured.push("velocity")
   return configured
 }
 
@@ -89,6 +97,8 @@ export function getEasyShipProvider(selected?: EasyShipProviderName): EasyShipPr
     provider = new XpressbeesProvider()
   } else if (name === "shadowfax") {
     provider = new ShadowfaxProvider()
+  } else if (name === "velocity") {
+    provider = new VelocityProvider()
   } else if (itlMode === "live") {
     provider = new ItlProvider()
   } else {

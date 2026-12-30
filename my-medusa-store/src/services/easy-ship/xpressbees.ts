@@ -76,6 +76,11 @@ function grams(kg: number) {
   return Math.max(1, Math.round(kg * 1000))
 }
 
+/** Xpressbees rejects decimal package sides; round up so the parcel still fits. */
+function cm(value: number) {
+  return Math.max(1, Math.ceil(value))
+}
+
 function shortReference(prefix: string, value: string) {
   const clean = value.replace(/[^a-zA-Z0-9_-]/g, "")
   if (clean.length + prefix.length <= 20 && clean) return `${prefix}${clean}`
@@ -278,9 +283,9 @@ export class XpressbeesProvider implements EasyShipProvider {
         payment_type: input.paymentType,
         order_amount: String(input.orderAmount),
         weight: String(grams(input.weightKg)),
-        length: String(input.length),
-        breadth: String(input.breadth),
-        height: String(input.height),
+        length: String(cm(input.length)),
+        breadth: String(cm(input.breadth)),
+        height: String(cm(input.height)),
         ...(reverse ? { is_reverse: 1, is_qc: 0, qc_check: 0 } : {}),
       }),
     })
@@ -295,9 +300,9 @@ export class XpressbeesProvider implements EasyShipProvider {
       throw new Error("Xpressbees requires valid six-digit pickup and delivery pincodes")
     }
     const weightKg = positive(input.weight, 0.5)
-    const length = positive(input.length, 10)
-    const breadth = positive(input.breadth, 10)
-    const height = positive(input.height, 10)
+    const length = cm(positive(input.length, 10))
+    const breadth = cm(positive(input.breadth, 10))
+    const height = cm(positive(input.height, 10))
     const json = await this.rates({
       origin,
       destination,
@@ -554,6 +559,9 @@ export class XpressbeesProvider implements EasyShipProvider {
   async createForwardShipment(payload: Record<string, unknown>) {
     const { origin, destination } = forwardAddresses(payload)
     const pkg = packageOf(payload)
+    const length = cm(pkg.length)
+    const breadth = cm(pkg.breadth)
+    const height = cm(pkg.height)
     const items = itemsOf(payload)
     const value = Math.max(1, Math.round(orderValue(payload) * 100) / 100)
     const cod = isCodPayment(payload)
@@ -567,9 +575,9 @@ export class XpressbeesProvider implements EasyShipProvider {
       cod,
       amount: value,
       weight: pkg.weight,
-      length: pkg.length,
-      breadth: pkg.breadth,
-      height: pkg.height,
+      length,
+      breadth,
+      height,
     })
     const gstin = text(payload.gstin || (payload.pickup_address as any)?.gstin)
 
@@ -583,9 +591,9 @@ export class XpressbeesProvider implements EasyShipProvider {
         payment_type: cod ? "cod" : "prepaid",
         order_amount: value,
         package_weight: grams(pkg.weight),
-        package_length: pkg.length,
-        package_breadth: pkg.breadth,
-        package_height: pkg.height,
+        package_length: length,
+        package_breadth: breadth,
+        package_height: height,
         request_auto_pickup: /^no$/i.test(text(process.env.XPRESSBEES_AUTO_PICKUP)) ? "no" : "yes",
         consignee: this.party(destination),
         pickup: {
@@ -610,6 +618,9 @@ export class XpressbeesProvider implements EasyShipProvider {
   async createReversePickup(payload: Record<string, unknown>) {
     const { customer, vendor } = reverseAddresses(payload)
     const pkg = packageOf(payload)
+    const length = cm(pkg.length)
+    const breadth = cm(pkg.breadth)
+    const height = cm(pkg.height)
     const items = itemsOf(payload)
     const value = Math.max(1, Math.round(orderValue(payload) * 100) / 100)
     const reference = shortReference("R", text(payload.order_id, `RET${Date.now()}`))
@@ -636,9 +647,9 @@ export class XpressbeesProvider implements EasyShipProvider {
       cod: false,
       amount: value,
       weight: pkg.weight,
-      length: pkg.length,
-      breadth: pkg.breadth,
-      height: pkg.height,
+      length,
+      breadth,
+      height,
     })
     const productItems = items.length ? items : [{ name: "Return Item", sku: "SKU", quantity: 1, price: value }]
     const quantity = productItems.reduce((sum, item) => sum + item.quantity, 0)
@@ -660,9 +671,9 @@ export class XpressbeesProvider implements EasyShipProvider {
         product_qty: String(quantity),
         product_amount: value.toFixed(2),
         package_weight: grams(pkg.weight),
-        package_length: String(pkg.length),
-        package_breadth: String(pkg.breadth),
-        package_height: String(pkg.height),
+        package_length: String(length),
+        package_breadth: String(breadth),
+        package_height: String(height),
         courier_id: courierId,
         qccheck: "0",
         uploadedimage: "",

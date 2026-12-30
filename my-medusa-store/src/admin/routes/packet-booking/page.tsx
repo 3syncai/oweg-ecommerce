@@ -45,7 +45,7 @@ type QueueItem = {
 }
 
 type Courier = {
-  provider: "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax"
+  provider: "itl" | "shiprocket" | "ekart" | "xpressbees" | "shadowfax" | "velocity"
   test_mode?: boolean
   courier_id: number
   courier_name: string
@@ -56,6 +56,16 @@ type Courier = {
   cod_charges?: number | null
   gst_amount?: number | null
   charge_weight?: number | null
+}
+
+function providerLabel(provider?: string | null) {
+  if (provider === "itl") return "ITL"
+  if (provider === "shiprocket") return "Shiprocket"
+  if (provider === "ekart") return "Ekart"
+  if (provider === "xpressbees") return "Xpressbees"
+  if (provider === "shadowfax") return "Shadowfax"
+  if (provider === "velocity") return "Velocity"
+  return provider || "ITL"
 }
 
 type DetailPayload = {
@@ -959,9 +969,9 @@ const PacketBookingPage = () => {
 
                         <div className="max-h-96 space-y-4 overflow-y-auto pr-0.5">
                           {Array.from(new Set((detail.couriers || []).map((c) => c.provider))).map((provider) => (
-                            <section key={provider} aria-label={`${provider === "itl" ? "ITL" : provider === "shiprocket" ? "Shiprocket" : provider === "ekart" ? "Ekart" : provider === "xpressbees" ? "Xpressbees" : provider === "shadowfax" ? "Shadowfax" : provider} courier rates`}>
+                            <section key={provider} aria-label={`${providerLabel(provider)} courier rates`}>
                               <div className="mb-2 flex items-center gap-2">
-                                <Text weight="plus">{provider === "itl" ? "ITL" : provider === "shiprocket" ? "Shiprocket" : provider === "ekart" ? "Ekart" : provider === "xpressbees" ? "Xpressbees" : provider === "shadowfax" ? "Shadowfax" : provider}</Text>
+                                <Text weight="plus">{providerLabel(provider)}</Text>
                                 <Text size="small" className="text-ui-fg-muted">
                                   {(detail.couriers || []).filter((c) => c.provider === provider).length} options
                                 </Text>

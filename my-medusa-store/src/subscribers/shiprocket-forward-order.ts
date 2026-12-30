@@ -2,6 +2,7 @@ import { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import ShiprocketService from "../services/shiprocket"
 import { isShiprocketEligibleOrder } from "../lib/vendor-order-visibility"
+import { courierFacingOrderId } from "../lib/vendor-order-workflow"
 
 export default async function shiprocketForwardOrderSubscriber({
   event: { data },
@@ -68,7 +69,7 @@ export default async function shiprocketForwardOrderSubscriber({
     const paymentMethod = paymentMethodRaw === "cod" ? "COD" : "Prepaid"
 
     const payload = {
-      order_id: order.id,
+      order_id: courierFacingOrderId(order as any, ""),
       order_date: new Date(order.created_at || Date.now()).toISOString(),
       pickup_location: pickupLocation,
       billing_customer_name: `${firstName} ${lastName}`.trim(),

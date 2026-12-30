@@ -28,6 +28,7 @@ export function shipmentTrackingUrl(provider: string, awb: string, storedUrl?: s
     case "shiprocket": return `https://shiprocket.co/tracking/${id}`;
     case "ekart": return `https://app.elite.ekartlogistics.in/track/${id}`;
     case "xpressbees": return `https://www.xpressbees.com/track?isawb=Yes&track=${id}`;
+    case "velocity": return `https://www.velocityshipping.in/track/${id}`;
     // Shadowfax's former /track-order/{awb} endpoint returns 404. A shipment
     // can still show its scans here; only use a working provider-supplied link.
     case "shadowfax": {

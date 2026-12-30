@@ -30,6 +30,7 @@ import type FlashSale from '../../src/modules/flash-sale'
 import type Affiliate from '../../src/modules/affiliate'
 import type Returns from '../../src/modules/returns'
 import type VendorReport from '../../src/modules/vendor-report'
+import type Blog from '../../src/modules/blog'
 
 declare module '@medusajs/framework/types' {
   interface ModuleImplementations {
@@ -64,6 +65,7 @@ declare module '@medusajs/framework/types' {
     'flashSale': InstanceType<(typeof FlashSale)['service']>,
     'affiliate': InstanceType<(typeof Affiliate)['service']>,
     'returns': InstanceType<(typeof Returns)['service']>,
-    'vendorReport': InstanceType<(typeof VendorReport)['service']>
+    'vendorReport': InstanceType<(typeof VendorReport)['service']>,
+    'blog': InstanceType<(typeof Blog)['service']>
   }
 }
