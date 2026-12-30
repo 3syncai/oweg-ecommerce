@@ -4,6 +4,7 @@ import React from "react";
 import navStyles from "./HeaderNavigation.module.css";
 import MobileShopMenu from "./MobileShopMenu";
 import { compareCategoryRank } from "@/lib/category-rank";
+import { getCategoryHref, getChildCategoryHref } from "@/lib/sitemap-paths";
 import { createPortal } from "react-dom";
 import {
   Search,
@@ -142,13 +143,11 @@ const buildNavCategories = (categories: MedusaCategory[]) => {
   return { withChildren, withoutChildren };
 };
 
-const getCategoryHref = (handle?: string) =>
-  handle ? `/c/${encodeURIComponent(handle)}` : "#";
-
-const isCategoryActive = (pathname: string | null, handle?: string) => {
-  if (!pathname || !handle) return false;
-  const href = getCategoryHref(handle);
-  return pathname === href || pathname.startsWith(`${href}/`);
+const isCategoryActive = (pathname: string | null, category: NavCategory): boolean => {
+  if (!pathname || !category.handle) return false;
+  const href = getCategoryHref(category.handle);
+  return pathname === href || pathname.startsWith(`${href}/`) ||
+    category.children.some(child => isCategoryActive(pathname, child));
 };
 
 function DepartmentList({ children, maxHeight, onWheel }: {
@@ -1373,7 +1372,7 @@ const Header: React.FC = () => {
               </div>
               <div className={`${navStyles.subcategoryList} scrollbar-hide`} onWheel={handleMenuWheel}>
                 {preview.children.length ? preview.children.map((subcategory) => (
-                  <CategoryLink key={subcategory.id} href={getCategoryHref(subcategory.handle)} className={navStyles.subcategoryLink} onClick={() => setAllOpen(false)}>
+                  <CategoryLink key={subcategory.id} href={getChildCategoryHref(preview.handle || preview.id, subcategory)} className={navStyles.subcategoryLink} onClick={() => setAllOpen(false)}>
                     <CategoryIconTile handle={subcategory.handle} title={subcategory.title} kind="subcategory" size="sm" orientation="horizontal" labelWrap className="w-full" labelClassName="text-xs" />
                   </CategoryLink>
                 )) : <p className={navStyles.previewEmpty}>Browse all products in {preview.title}.</p>}
@@ -1917,7 +1916,7 @@ const Header: React.FC = () => {
                         }
 
                         const categoryHref = getCategoryHref(cat.handle);
-                        const categoryActive = isCategoryActive(pathname, cat.handle);
+                        const categoryActive = isCategoryActive(pathname, cat);
                         return (
                           <div
                             key={cat.id}

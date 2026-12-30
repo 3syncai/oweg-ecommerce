@@ -12,6 +12,9 @@ export function useCategoryProducts(
   query: CategoryProductQueryParams = {},
   initialData?: CategoryProductsPage
 ) {
+  // A prefetched route can outlive its inventory snapshot. Verify an empty
+  // listing before showing the empty state, while retaining populated SSR data.
+  const seed = initialData?.products.length ? initialData : undefined;
   return useQuery<CategoryProductsPage, Error>({
     queryKey: ["category-products", categoryId, query],
     queryFn: ({ signal }) => {
@@ -19,10 +22,9 @@ export function useCategoryProducts(
       return getProductsByCategoryService(categoryId, query, signal);
     },
     enabled: !!categoryId,
-    initialData,
-    placeholderData: initialData,
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    // Allow remount refetch so filter changes that share a key still recover
+    initialData: seed,
+    placeholderData: seed,
+    staleTime: query => query.state.data?.products.length ? 1000 * 60 * 5 : 0,
     refetchOnMount: true,
   });
 }
