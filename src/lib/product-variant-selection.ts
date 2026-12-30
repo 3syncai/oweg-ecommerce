@@ -5,6 +5,13 @@ type Product<V extends Variant = Variant> = {
   options: Array<{ title: string; values: string[] }>;
 };
 
+export function displayOptionValues({ title, values }: Product['options'][number]): string[] {
+  if (title.trim().toLowerCase() !== 'size' || !values.every(value => /^\d/.test(value.trim()))) {
+    return values;
+  }
+  return [...values].sort((a, b) => a.trim().localeCompare(b.trim(), 'en', { numeric: true }));
+}
+
 export function initialProductOptions(product: Product): Record<string, string> {
   const preferred = product.variants.find(variant => variant.id === product.variant_id) ?? product.variants[0];
   const result: Record<string, string> = {};

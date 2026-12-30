@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeliveryLocation } from "@/contexts/DeliveryLocationProvider";
+import { trackCartAddition } from "@/components/analytics/MetaPixel";
 import { beginCartFlight, settleCartFlight, type CartFlight } from "@/lib/cart-flight";
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -61,7 +62,11 @@ export function useAddToCart() {
       // Motion is provisional feedback. It never increments the count itself.
       const flight = beginCartFlight(animationSource);
       const request = write("/api/medusa/cart/line-items", "POST", { variant_id, quantity, seller_selected, expected_flash_price, delivery_pincode })
-        .then(data => { settleCartFlight(flight, true); return data; }, error => { settleCartFlight(flight, false); throw error; })
+        .then(data => {
+          settleCartFlight(flight, true);
+          trackCartAddition(data, variant_id, quantity);
+          return data;
+        }, error => { settleCartFlight(flight, false); throw error; })
         .finally(() => { if (pendingAdds.get(key) === request) pendingAdds.delete(key); });
       pendingAdds.set(key, request);
       return request;

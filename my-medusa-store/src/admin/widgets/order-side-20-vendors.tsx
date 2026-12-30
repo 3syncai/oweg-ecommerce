@@ -585,7 +585,9 @@ const OrderVendorAcceptanceWidget = () => {
                                 ? "Xpressbees"
                                 : vendor.shipping_provider === "shadowfax"
                                   ? "Shadowfax"
-                                  : "Shiprocket")
+                                  : vendor.shipping_provider === "velocity"
+                                    ? "Velocity"
+                                    : "Shiprocket")
                         }`
                       : `Self · ${vendor.self_courier_partner || "Carrier"}`
                   }

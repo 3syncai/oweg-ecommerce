@@ -8,6 +8,7 @@ import {
   isVendorEasyShipOrder,
   resolveReturnVendorId,
 } from "../../../../../lib/vendor-return-shiprocket"
+import { courierFacingOrderId, getVendorWorkflow } from "../../../../../lib/vendor-order-workflow"
 
 function getReturnWarehouseAddress() {
   const required = [
@@ -107,7 +108,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const defaultWeight = Number(process.env.SHIPROCKET_DEFAULT_WEIGHT || 0.5)
 
   const payload = {
-    order_id: `return_${request.id}`,
+    order_id: courierFacingOrderId(
+      order as any,
+      "",
+      getVendorWorkflow((order as any).metadata, ""),
+      { reverse: true }
+    ),
     order_date: new Date().toISOString(),
     pickup_customer_name: `${firstName} ${lastName}`.trim(),
     pickup_first_name: firstName,

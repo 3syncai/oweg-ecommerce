@@ -4,6 +4,7 @@ import React from "react";
 import navStyles from "./HeaderNavigation.module.css";
 import MobileShopMenu from "./MobileShopMenu";
 import { compareCategoryRank } from "@/lib/category-rank";
+import { getCategoryHref, getChildCategoryHref } from "@/lib/sitemap-paths";
 import { createPortal } from "react-dom";
 import {
   Search,
@@ -142,14 +143,53 @@ const buildNavCategories = (categories: MedusaCategory[]) => {
   return { withChildren, withoutChildren };
 };
 
-const getCategoryHref = (handle?: string) =>
-  handle ? `/c/${encodeURIComponent(handle)}` : "#";
-
-const isCategoryActive = (pathname: string | null, handle?: string) => {
-  if (!pathname || !handle) return false;
-  const href = getCategoryHref(handle);
-  return pathname === href || pathname.startsWith(`${href}/`);
+const isCategoryActive = (pathname: string | null, category: NavCategory): boolean => {
+  if (!pathname || !category.handle) return false;
+  const href = getCategoryHref(category.handle);
+  return pathname === href || pathname.startsWith(`${href}/`) ||
+    category.children.some(child => isCategoryActive(pathname, child));
 };
+
+function DepartmentList({ children, maxHeight, onWheel }: {
+  children: React.ReactNode;
+  maxHeight: number;
+  onWheel: React.WheelEventHandler<HTMLDivElement>;
+}) {
+  const list = React.useRef<HTMLDivElement>(null);
+  const thumb = React.useRef<HTMLSpanElement>(null);
+  const updateIndicator = React.useCallback(() => {
+    const node = list.current;
+    const indicator = thumb.current;
+    if (!node || !indicator) return;
+    const { clientHeight, scrollHeight, scrollTop } = node;
+    // Overlay scrollbars disappear when idle. Keep the position visible in those browsers.
+    const show = scrollHeight > clientHeight && node.offsetWidth === node.clientWidth;
+    indicator.hidden = !show;
+    if (!show) return;
+    const height = Math.max(24, clientHeight * clientHeight / scrollHeight);
+    indicator.style.height = `${height}px`;
+    indicator.style.top = `${scrollTop / (scrollHeight - clientHeight) * (clientHeight - height)}px`;
+  }, []);
+  React.useLayoutEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    updateIndicator();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateIndicator);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [children, updateIndicator]);
+
+  return (
+    <div className={navStyles.departmentsColumn}>
+      <div ref={list} className={`${navStyles.departmentsList} min-h-0 space-y-1 pr-2`}
+        style={{ maxHeight }} onWheel={onWheel} onScroll={updateIndicator}>
+        {children}
+      </div>
+      <span ref={thumb} className={navStyles.departmentThumb} aria-hidden="true" hidden />
+    </div>
+  );
+}
 
 const Header: React.FC = () => {
   const { count: cartCount, refresh: refreshCart } = useCartSummary();
@@ -1294,14 +1334,7 @@ const Header: React.FC = () => {
             </div>
           </div>
           <div className={navStyles.departmentsBody}>
-          <div
-            className={`${navStyles.departmentsList} min-h-0 space-y-1 pr-1 scrollbar-hide`}
-            style={{
-              maxHeight: `${listHeight}px`,
-              overflowY: "auto",
-            }}
-            onWheel={handleMenuWheel}
-          >
+          <DepartmentList maxHeight={listHeight} onWheel={handleMenuWheel}>
             {navCatsLoading && allDesktopCategories.length === 0 ? (
               <div className="px-3 py-2 text-sm text-gray-500">Loading categories…</div>
              ) : allDesktopCategories.length ? (
@@ -1330,7 +1363,7 @@ const Header: React.FC = () => {
             ) : navCatsEmpty ? (
               <div className="px-3 py-2 text-sm text-gray-500">No additional categories</div>
             ) : null}
-          </div>
+          </DepartmentList>
           {preview && (
             <div className={navStyles.departmentPreview}>
               <div className={navStyles.previewHeading}>
@@ -1339,7 +1372,7 @@ const Header: React.FC = () => {
               </div>
               <div className={`${navStyles.subcategoryList} scrollbar-hide`} onWheel={handleMenuWheel}>
                 {preview.children.length ? preview.children.map((subcategory) => (
-                  <CategoryLink key={subcategory.id} href={getCategoryHref(subcategory.handle)} className={navStyles.subcategoryLink} onClick={() => setAllOpen(false)}>
+                  <CategoryLink key={subcategory.id} href={getChildCategoryHref(preview.handle || preview.id, subcategory)} className={navStyles.subcategoryLink} onClick={() => setAllOpen(false)}>
                     <CategoryIconTile handle={subcategory.handle} title={subcategory.title} kind="subcategory" size="sm" orientation="horizontal" labelWrap className="w-full" labelClassName="text-xs" />
                   </CategoryLink>
                 )) : <p className={navStyles.previewEmpty}>Browse all products in {preview.title}.</p>}
@@ -1883,7 +1916,7 @@ const Header: React.FC = () => {
                         }
 
                         const categoryHref = getCategoryHref(cat.handle);
-                        const categoryActive = isCategoryActive(pathname, cat.handle);
+                        const categoryActive = isCategoryActive(pathname, cat);
                         return (
                           <div
                             key={cat.id}

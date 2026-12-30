@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ArrowRight, ClipboardList, Coins, Rocket, ShieldCheck, Store } from "lucide-react";
-import Link from "next/link";
 
 const steps = [
   { title: "Apply & verify", copy: "Tell us about your catalog, serviceable pin codes, and GST details. We verify quality & pricing fit.", icon: ClipboardList },
@@ -30,13 +29,13 @@ export default function SellerRegistrationPage() {
           <p className="text-gray-600 max-w-3xl">
             Plug into fast logistics, curated storefronts, and customers ready to buy premium appliances. We help you price, ship, and shine.
           </p>
-          <Link
-            href="mailto:vendor@oweg.in?subject=Join%20OWEG%20as%20Vendor"
+          <a
+            href="https://vendor.oweg.in/"
             className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-600 text-white px-5 py-3 text-sm font-semibold shadow hover:bg-emerald-700"
           >
             Start as Vendor
             <ArrowRight className="w-4 h-4" />
-          </Link>
+          </a>
         </header>
 
         <section className="grid gap-4 md:grid-cols-3">

@@ -3,6 +3,7 @@
 import { featuredProductsPageSize, isFeaturedProductsCursor, parseFeaturedProducts } from "../../my-medusa-store/src/shared/featured-products";
 import { getPriceListPrices } from "./price-lists";
 import { mergeCatalogProductDetails } from "./catalog-product-group";
+import { publicCatalogSku } from "./catalog-sku";
 import { isVariantPurchasable } from "./stock-availability";
 import { isStorefrontCategoryGroup, storefrontCategoryGroup } from "./home-subcategories";
 import {
@@ -50,6 +51,7 @@ export type MedusaProduct = {
   }>;
   variants?: Array<{
     id: string;
+    sku?: string;
     title?: string;
     inventory_quantity?: number;
     manage_inventory?: boolean;
@@ -102,6 +104,7 @@ export type DetailedProduct = {
   variants: Array<{
     id: string;
     seller_variant_ids?: string[];
+    sku?: string;
     title?: string;
     inventory_quantity?: number;
     manage_inventory?: boolean;
@@ -721,6 +724,7 @@ export async function fetchProductsByCategoryIds(
     ),
   ];
 
+  let emptyPage: MedusaProductListResult | undefined;
   for (const params of candidates) {
     try {
       const result = await fetchStoreProducts(params);
@@ -730,22 +734,21 @@ export async function fetchProductsByCategoryIds(
           count: result.count,
         };
       }
+      if (Array.isArray(result.products)) emptyPage = result;
     } catch {
       // try next candidate / fallback below
     }
   }
 
+  // A successful empty page is authoritative. If both batch requests failed,
+  // propagate fallback failures instead of caching an outage as zero inventory.
+  if (emptyPage) return emptyPage;
   const perCategoryLimit = Math.min(
     60,
     Math.max(limit, Math.ceil(limit / uniqueIds.length)),
   );
   const batches = await Promise.all(
-    uniqueIds.map((id) =>
-      fetchProductsByCategoryId(id, perCategoryLimit).catch(() => ({
-        products: [] as MedusaProduct[],
-        count: 0,
-      })),
-    ),
+    uniqueIds.map((id) => fetchProductsByCategoryId(id, perCategoryLimit)),
   );
   const merged = dedupeMedusaProducts(batches.flatMap((b) => b.products));
   const count = batches.reduce((sum, b) => sum + (b.count || 0), 0);
@@ -1211,6 +1214,7 @@ export function toDetailedProduct(p: MedusaProduct): DetailedProduct {
 
       return {
         id: variant.id,
+        sku: publicCatalogSku(variant.sku, p.metadata),
         title: variant.title,
         inventory_quantity: variant.inventory_quantity,
         manage_inventory: variant.manage_inventory,
@@ -1519,7 +1523,7 @@ export async function fetchProductDetail(
 
   // Medusa v2: no expand or currency parameters, but we need fields
   const baseParams = new URLSearchParams();
-  baseParams.set("fields", PRODUCT_LIST_FIELDS);
+  baseParams.set("fields", `${PRODUCT_LIST_FIELDS},variants.sku`);
   const paramVariants: URLSearchParams[] = [baseParams];
 
   const attempts: string[] = [];

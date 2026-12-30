@@ -24,19 +24,13 @@ const PRODUCTS_PER_PAGE = 20;
 
 type CategoryPageClientProps = {
   category: MedusaCategory;
-  subcategories: MedusaCategory[];
-  selectedSubcategory?: MedusaCategory;
   categoryHandle: string;
-  subcategoryHandle?: string;
   initialProducts?: CategoryProductsPage;
 };
 
 export function CategoryPageClient({
   category,
-  subcategories,
-  selectedSubcategory,
   categoryHandle,
-  subcategoryHandle,
   initialProducts,
 }: CategoryPageClientProps) {
   const pathname = usePathname();
@@ -53,19 +47,14 @@ export function CategoryPageClient({
   const sort = parseProductSort(searchParams.get("sort"));
   const [draftFilters, setDraftFilters] = useState<CategoryFilters | null>(null);
 
-  const activeCategoryId = selectedSubcategory?.id || category.id;
-  const categoryTitle =
-    selectedSubcategory?.title ||
-    selectedSubcategory?.name ||
-    category.title ||
-    category.name ||
-    "Products";
+  const activeCategoryId = category.id;
+  const subcategories = category.category_children ?? [];
+  const categoryTitle = category.title || category.name || "Products";
 
   const pageNumber = Number(searchParams.get("page") || "1");
   const requestedPage = Number.isSafeInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1;
   const pageOffset = (requestedPage - 1) * PRODUCTS_PER_PAGE;
 
-  const includeSubcategories = !selectedSubcategory;
   const queryFilters = useMemo(
     () => ({
       priceMin: filters.priceMin,
@@ -73,7 +62,7 @@ export function CategoryPageClient({
       dealsOnly: filters.dealsOnly,
       brands: filters.brands,
       sort,
-      includeSubcategories,
+      includeSubcategories: true,
       limit: PRODUCTS_PER_PAGE,
       offset: pageOffset,
     }),
@@ -83,7 +72,6 @@ export function CategoryPageClient({
       filters.dealsOnly,
       filters.brands,
       sort,
-      includeSubcategories,
       pageOffset,
     ],
   );
@@ -121,16 +109,7 @@ export function CategoryPageClient({
     : pagesFromCount;
   const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
 
-  const activeSourceHandle =
-    selectedSubcategory?.handle ||
-    subcategoryHandle ||
-    category.handle ||
-    categoryHandle ||
-    undefined;
-
-  const normalizedHandle = activeSourceHandle
-    ? activeSourceHandle.replace(/^\/+/, "")
-    : undefined;
+  const normalizedHandle = categoryHandle.replace(/^\/+/, "");
 
   const enrichedProducts = useMemo(() => {
     return products.map((product) => ({
@@ -187,7 +166,7 @@ export function CategoryPageClient({
     `${serverCount} ${serverCount === 1 ? "product" : "products"} available`;
   const sortUnavailable = pageData?.complete === false;
   const filterProps = {
-    categoryHandle, subcategories, selectedSubcategory: subcategoryHandle,
+    categoryHandle, subcategories,
     brandOptions: pageData?.brandOptions ?? initialProducts?.brandOptions ?? [],
     dealCount: pageData?.dealCount ?? initialProducts?.dealCount ?? 0,
   };
@@ -216,11 +195,13 @@ export function CategoryPageClient({
                   )}
                 </p>
               </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <div className={styles.toolbarControls}>
                 <button type="button" onClick={() => setDraftFilters(filters)}
                   className={`${styles.filterButton} ${styles.categoryFilterButton}`}
                   aria-haspopup="dialog" aria-expanded={draftFilters !== null}>
-                  <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeCount > 0 ? ` (${activeCount})` : ""}
+                  <SlidersHorizontal size={17} aria-hidden="true" />
+                  Filters
+                  {activeCount > 0 && <span className={styles.filterCount}>{activeCount}</span>}
                 </button>
                 <ProductSortSelect value={sortUnavailable ? "default" : sort}
                   onChange={changeSort} defaultLabel="Newest arrivals" priceSortAvailable={!sortUnavailable} />
@@ -231,9 +212,7 @@ export function CategoryPageClient({
               {sort !== "default" && <> Showing newest arrivals. <button type="button" className="underline" onClick={() => changeSort("default")}>Reset sort</button></>}
             </p>}
 
-            {!selectedSubcategory && (
-              <CategoryHeader categoryHandle={categoryHandle} subcategories={subcategories} />
-            )}
+            <CategoryHeader categoryHandle={categoryHandle} subcategories={subcategories} />
             <div className={styles.chips}>
               {filters.brands.map((brand) => <button key={brand} type="button" className={styles.chip} onClick={() => handleFilterChange({ brands: filters.brands.filter((value) => value !== brand) })} aria-label={`Remove ${brand} filter`}>{filterProps.brandOptions.find(label => label.toLowerCase() === brand) ?? brand}<X size={12} aria-hidden="true" /></button>)}
               {(filters.priceMin !== undefined || filters.priceMax !== undefined) && <button type="button" className={styles.chip} onClick={() => handleFilterChange({ priceMin: undefined, priceMax: undefined })} aria-label="Remove price filter">₹{filters.priceMin ?? 0} – {filters.priceMax === undefined ? 'Any' : `₹${filters.priceMax}`}<X size={12} aria-hidden="true" /></button>}

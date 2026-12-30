@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Button, toast } from "@medusajs/ui"
+export { useProductExport } from "./product-export"
 
 function ShareProduct({ product }: { product: any }) {
   const [busy, setBusy] = useState(false)

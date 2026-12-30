@@ -49,11 +49,11 @@ function pickPrice(product: MedusaProduct): number {
     const v = product.variants?.[0]
     if (!v) return 0
     const calc = v.calculated_price?.calculated_amount
-    if (typeof calc === "number") return calc
+    if (typeof calc === "number" && Number.isFinite(calc)) return calc
     const raw = v.calculated_price?.raw_calculated_amount?.value
-    if (raw) return parseFloat(raw)
+    if (raw && Number.isFinite(Number(raw))) return Number(raw)
     const fromPrices = v.prices?.[0]?.amount
-    if (typeof fromPrices === "number") return fromPrices / 100
+    if (typeof fromPrices === "number" && Number.isFinite(fromPrices)) return fromPrices
     return 0
 }
 
@@ -108,28 +108,28 @@ export async function GET(req: NextRequest) {
             if (searchQuery) params.set("q", searchQuery)
 
             const url = `${MEDUSA_URL.replace(/\/$/, "")}/store/products?${params.toString()}`
-            const res = await fetch(url, { cache: "no-store", headers: baseHeaders })
+            const res = await fetch(url, { cache: "no-store", headers: baseHeaders, signal: AbortSignal.timeout(12000) })
 
             if (!res.ok) {
-                const errText = await res.text().catch(() => "")
                 return NextResponse.json(
-                    { error: "Failed to fetch products", status: res.status, details: errText },
+                    { error: "We couldn’t load products for sharing. Please try again." },
                     { status: 502 }
                 )
             }
 
             const data = (await res.json()) as { products?: MedusaProduct[]; count?: number }
-            const page = data.products || []
+            if (!Array.isArray(data.products)) throw new Error("Invalid product list")
+            const page = data.products
             if (typeof data.count === "number") totalCount = data.count
 
             collected.push(...page)
             cursorOffset += page.length
 
             if (page.length === 0) break
-            if (totalCount && collected.length >= totalCount) break
+            if (totalCount && cursorOffset >= totalCount) break
         }
 
-        const products = collected.map((p) => ({
+        const products = collected.filter(p => p?.id).map((p) => ({
             id: p.id,
             handle: p.handle,
             name: p.title,
@@ -139,16 +139,13 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json({
             products,
-            count: totalCount || products.length,
+            count: totalCount || (products.length ? startOffset + products.length : 0),
         })
     } catch (error) {
         console.error("[customer-affiliate/products] error:", error)
         return NextResponse.json(
-            {
-                error: "Failed to fetch products",
-                details: error instanceof Error ? error.message : String(error),
-            },
-            { status: 500 }
+            { error: "We couldn’t load products for sharing. Please try again." },
+            { status: 502 }
         )
     }
 }

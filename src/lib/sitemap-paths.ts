@@ -8,6 +8,16 @@ export const PRESSURE_COOKER_CANONICAL_PATH = categorySitemapPath([
   "kitchen-appliances-pressure-cooker",
 ]);
 
+export function getCategoryHref(handle?: string) {
+  if (!handle) return "#";
+  if (handle === "kitchen-appliances-pressure-cooker") return PRESSURE_COOKER_CANONICAL_PATH;
+  return categorySitemapPath([handle]);
+}
+
+export function getChildCategoryHref(parentHandle: string, child: { handle?: string; id: string }) {
+  return child.handle ? getCategoryHref(child.handle) : categorySitemapPath([parentHandle, child.id]);
+}
+
 export const PRESSURE_COOKER_LEGACY_PATHS = [
   "/c/kitchen-appliances-pressure-cooker",
   "/c/kitchen-appliances/pressure-cooker",

@@ -1,3 +1,10 @@
+export const PURCHASE_COIN_RATE = 0.01;
+export const CUSTOMER_AFFILIATE_COIN_RATE = 0.02;
+
+export function productCoins(valueRupees: number, rate = PURCHASE_COIN_RATE) {
+  return Math.round(Math.round(valueRupees * 100) * rate) / 100;
+}
+
 /** Existing tier caps. Shipping can establish a tier but cannot be paid with coins. */
 export function maxRedeemableCoins(orderTotal:number) {
   if(orderTotal<200)return 20;

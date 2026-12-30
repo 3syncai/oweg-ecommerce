@@ -83,6 +83,25 @@ function SectionBlock({ section }: { section: PolicySection }) {
       <h2 className="text-base font-semibold text-[var(--oweg-ink)] sm:text-lg">{section.title}</h2>
       <Paragraphs paragraphs={section.paragraphs} />
       <BulletList bullets={section.bullets} />
+      {section.table && (
+        <table aria-label={section.title} className="w-full table-fixed border-collapse text-left">
+          <thead className="bg-[var(--oweg-surface-tint)] text-[var(--oweg-ink)]">
+            <tr>
+              {section.table.headers.map((header) => (
+                <th key={header} scope="col" className="px-2 py-3 sm:px-4">{header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {section.table.rows.map(([label, value]) => (
+              <tr key={label} className="border-b border-[var(--oweg-border)]">
+                <th scope="row" className="px-2 py-3 align-top font-medium text-[var(--oweg-ink)] sm:px-4">{label}</th>
+                <td className="px-2 py-3 align-top sm:px-4">{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <Subsections subsections={section.subsections} />
     </section>
   );

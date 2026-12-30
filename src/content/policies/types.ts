@@ -8,6 +8,10 @@ export type PolicySection = {
   title: string;
   paragraphs?: string[];
   bullets?: string[];
+  table?: {
+    headers: [string, string];
+    rows: [string, string][];
+  };
   subsections?: PolicySubsection[];
 };
 

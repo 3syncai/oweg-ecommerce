@@ -4,7 +4,7 @@ import ReturnModuleService from "../modules/returns/service"
 import { RETURN_MODULE } from "../modules/returns"
 import { getEasyShipProvider, type EasyShipProviderName } from "../services/easy-ship"
 import { syncOrderReturnMetadata } from "../services/sync-order-return-metadata"
-import { getVendorWorkflow, getVendorWorkflows } from "./vendor-order-workflow"
+import { courierFacingOrderId, getVendorWorkflow, getVendorWorkflows } from "./vendor-order-workflow"
 import {
   buildVendorPickupAddress,
   ensureVendorEasyShipPickup,
@@ -375,7 +375,12 @@ export async function initiateEasyShipReversePickup(params: {
   const pickupReason = reason?.trim() || request.reason || ""
 
   const payload: Record<string, unknown> = {
-    order_id: `return_${request.id}`,
+    order_id: courierFacingOrderId(
+      order,
+      vendorId,
+      getVendorWorkflow(order.metadata, vendorId),
+      { reverse: true }
+    ),
     order_date: new Date().toISOString(),
     pickup_customer_name: `${firstName} ${lastName}`.trim(),
     pickup_first_name: firstName,

@@ -145,7 +145,7 @@ type OrderLike = {
   metadata?: Record<string, unknown> | null
   summary?: Record<string, any> | null
   currency_code?: string | null
-  created_at?: string
+  created_at?: string | Date
   items?: any[]
   fulfillments?: any[]
   shipping_address?: any
@@ -298,6 +298,35 @@ export function resolveVendorDisplayId(
     if (index >= 0) return `${parent}-${index + 1}`
   }
   return parent || String(order.id || "")
+}
+
+function isMedusaOrderId(value: string) {
+  return /^order[_-]/i.test(value.trim())
+}
+
+/** Human order number sent to ITL, Shiprocket, Xpressbees, Velocity, and other Easy Ship couriers. */
+export function courierFacingOrderId(
+  order: OrderLike,
+  vendorId: string,
+  workflow?: VendorOrderWorkflow | null,
+  options?: { reverse?: boolean }
+): string {
+  const resolved = resolveVendorDisplayId(order, vendorId, workflow)
+  const parent = String(order.display_id ?? "").trim()
+  const base = (!isMedusaOrderId(resolved) && resolved) || parent
+  const safeBase = String(base || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+  const id = safeBase && !isMedusaOrderId(safeBase) ? safeBase : parent.replace(/[^a-zA-Z0-9_-]/g, "")
+  if (!id) {
+    throw new Error("Display order number is missing; cannot book a courier shipment")
+  }
+  if (options?.reverse) return `${id}-RET`
+  const wf = workflow || (vendorId ? getVendorWorkflow(order.metadata, vendorId) : null)
+  const cancelled =
+    wf?.easy_booking_status === "cancelled" || Boolean(String(wf?.easy_cancelled_at || "").trim())
+  if (cancelled) return `${id}-R${String(Date.now()).slice(-6)}`
+  return id
 }
 
 export function normalizeTrackingStatus(status: unknown) {
@@ -846,7 +875,10 @@ export function formatVendorOrder(
 ) {
   const vendorItems = pickVendorItems(order, vendorProductIds)
   const workflow = withRecoveredAcceptanceDeadline(
-    getVendorWorkflow(order.metadata, vendorId), order.metadata, vendorId, order.created_at
+    getVendorWorkflow(order.metadata, vendorId),
+    order.metadata,
+    vendorId,
+    order.created_at instanceof Date ? order.created_at.toISOString() : order.created_at
   )
   const stage = deriveVendorStage(order, workflow)
   const total = vendorItems.reduce(
@@ -1168,6 +1200,7 @@ export function buildShiprocketForwardPayload(
     length?: number | null
     breadth?: number | null
     height?: number | null
+    workflow?: VendorOrderWorkflow | null
   }
 ) {
   const pickupLocation =
@@ -1204,7 +1237,7 @@ export function buildShiprocketForwardPayload(
   )
 
   const payload: Record<string, unknown> = {
-    order_id: `${order.id}-${vendorId.slice(-8)}`,
+    order_id: courierFacingOrderId(order, vendorId, options?.workflow),
     order_date: new Date(order.created_at || Date.now()).toISOString().slice(0, 10),
     pickup_location: pickupLocation,
     billing_customer_name: `${firstName} ${lastName}`.trim(),

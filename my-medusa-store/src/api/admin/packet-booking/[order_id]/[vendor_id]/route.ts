@@ -167,6 +167,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     ) {
       errors.push("Shadowfax credentials are incomplete. Set SHADOWFAX_API_TOKEN.")
     }
+    if (
+      (process.env.VELOCITY_API_TOKEN || process.env.VELOCITY_TOKEN || process.env.VELOCITY_API_KEY) &&
+      !configured.includes("velocity")
+    ) {
+      errors.push("Velocity credentials are incomplete. Set VELOCITY_API_TOKEN.")
+    }
     if (!configured.length) errors.push("No delivery rate providers are configured")
     courierError = errors.length ? errors.join(" · ") : null
     pincodeNotServiceable = !couriers.length && errors.length > 0 && errors.every(e => /not serviceable|non[- ]?serviceable|no .*courier/i.test(e))

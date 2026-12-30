@@ -15,11 +15,15 @@ test("production permits the current marketing bucket without storefront S3 env"
     const script = directives.find((value) => value.startsWith("script-src "));
     const connect = directives.find((value) => value.startsWith("connect-src "));
     assert.ok(script?.split(" ").includes("https://www.googletagmanager.com"));
+    assert.ok(script?.split(" ").includes("https://connect.facebook.net"));
+    assert.ok(!script?.split(" ").includes("https://www.facebook.com"));
     assert.ok(connect?.split(" ").includes("https://www.google-analytics.com"));
     assert.ok(connect?.split(" ").includes("https://region1.google-analytics.com"));
     for (const name of ["img-src", "connect-src"]) {
       const directive = directives.find((value) => value.startsWith(`${name} `));
       assert.ok(directive?.split(" ").includes(`https://${marketingHost}`));
+      assert.ok(directive?.split(" ").includes("https://connect.facebook.net"));
+      assert.ok(directive?.split(" ").includes("https://www.facebook.com"));
       assert.ok(!directive?.split(" ").includes("https://*.amazonaws.com"));
     }
   } finally {

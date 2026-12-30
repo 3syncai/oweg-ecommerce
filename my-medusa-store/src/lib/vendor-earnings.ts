@@ -272,6 +272,11 @@ function roundMoney(n: number): number {
   return Math.round((Number(n) || 0) * 100) / 100;
 }
 
+// taxable_amount stores the full line value. Subtract cashback once for fee calculations.
+export function saleFeeBase(taxableAmount: number, cashbackAmount: number): number {
+  return Math.max(0, roundMoney(taxableAmount - cashbackAmount));
+}
+
 /** Forward Easy Ship rate (or self dispatch rate) from order vendor workflow. */
 export function resolveVendorLogisticFee(
   orderMetadata: Record<string, unknown> | null | undefined,
@@ -369,7 +374,6 @@ export async function recomputeUnpaidVendorLedger(
     id: string;
     order_id: string;
     taxable_amount: string | number;
-    cashback_amount: string | number;
     gst_rate: string | number;
     logistic_fee: string | number;
     customer_shipping_total: string | number;
@@ -380,7 +384,6 @@ export async function recomputeUnpaidVendorLedger(
   }>(
     `
       SELECT id, order_id, taxable_amount, gst_rate,
-             COALESCE(cashback_amount, 0) AS cashback_amount,
              COALESCE(logistic_fee, 0) AS logistic_fee,
              COALESCE(customer_shipping_total, 0) AS customer_shipping_total,
              COALESCE(return_fee, 0) AS return_fee,
@@ -439,14 +442,7 @@ export async function recomputeUnpaidVendorLedger(
       Number(row.customer_shipping_total) || 0
     );
 
-    // New rows store taxable already net of cashback. Legacy rows with
-    // cashback_amount=0 still need fee base reduced by live cashback.
-    const storedTaxable = Number(row.taxable_amount) || 0
-    const storedCashback = Number(row.cashback_amount) || 0
-    const taxableForFees =
-      storedCashback > 0
-        ? storedTaxable
-        : Math.max(0, Math.round((storedTaxable - cashbackAmount) * 100) / 100)
+    const taxableForFees = saleFeeBase(Number(row.taxable_amount) || 0, cashbackAmount);
 
     // Frozen order snapshot only — admin rate changes never rewrite these rows.
     const ledger = await ledgerForSaleRow({
@@ -598,6 +594,8 @@ async function fetchVendorOrderEarnings(
       WHERE oi.order_id = $1
         AND p.metadata->>'vendor_id' IS NOT NULL
         AND TRIM(p.metadata->>'vendor_id') <> ''
+        AND o.deleted_at IS NULL
+        AND oli.deleted_at IS NULL
         AND oi.deleted_at IS NULL
       ORDER BY oli.id, oi.version DESC NULLS LAST
     `,
@@ -774,8 +772,9 @@ async function upsertVendorEarningRow(
   orderId: string,
   row: VendorOrderEarning,
   pool: Pool,
-  deliveredAt: Date
-): Promise<void> {
+  deliveredAt: Date,
+  insertOnly = false
+): Promise<boolean> {
   await ensureVendorEarningsTaxColumns(pool);
 
   const orderMetaResult = await pool.query<{
@@ -799,13 +798,13 @@ async function upsertVendorEarningRow(
 
   const logisticFee = resolveVendorLogisticFee(orderMetadata, row.vendor_id);
   const customerShippingTotal = resolveCustomerShippingTotal(orderMetadata, row.vendor_id);
-  const returnFee = resolveVendorReturnFee(orderMetadata, row.vendor_id);
+  // The forward-rate fallback is for an actual reversal only. A delivery
+  // may include an explicitly booked reverse courier, never an estimated one.
+  const workflow = getVendorWorkflow(orderMetadata, row.vendor_id);
+  const returnFee = roundMoney(Math.max(0, Number(workflow.return_courier_rate) || 0));
   // Fee base = list taxable minus coupon/coin/flash cashback so vendors are not
   // commissioned on discounts the platform already refunds via cashback.
-  const taxableNetOfCashback = Math.max(
-    0,
-    Math.round((settlement.taxable_amount - cashbackAmount) * 100) / 100
-  );
+  const taxableNetOfCashback = saleFeeBase(settlement.taxable_amount, cashbackAmount);
   const ledger = await ledgerForSaleRow({
     vendorId: row.vendor_id,
     itemPrice: taxableNetOfCashback,
@@ -830,7 +829,7 @@ async function upsertVendorEarningRow(
     deliveredAt.getTime() + row.payout_hold_days * 24 * 60 * 60 * 1000
   );
 
-  await pool.query(
+  const result = await pool.query(
     `
       INSERT INTO vendor_earnings_log (
         id,
@@ -921,7 +920,8 @@ async function upsertVendorEarningRow(
           ELSE 'UNLOCKING'
         END,
         updated_at = NOW()
-      WHERE vendor_earnings_log.status NOT IN ('CREDITED', 'PAID', 'REVERSED', 'ON_HOLD')
+      WHERE NOT $34::boolean
+        AND vendor_earnings_log.status NOT IN ('CREDITED', 'PAID', 'REVERSED', 'ON_HOLD')
     `,
     [
       orderId,
@@ -957,8 +957,10 @@ async function upsertVendorEarningRow(
       deliveredAt.toISOString(),
       unlockAt.toISOString(),
       cashbackAmount,
+      insertOnly,
     ]
   );
+  return (result.rowCount ?? 0) > 0;
 }
 
 /** Normalize optional vendor scope for delivery earnings. */
@@ -1027,18 +1029,11 @@ export async function backfillVendorEarnings(
   vendorId: string,
   pool: Pool
 ): Promise<number> {
-  // Delivery is judged for THIS vendor only. A sibling vendor's delivered
-  // fulfillment must never credit this vendor:
-  //   (a) the fulfillment named by this vendor's workflow (medusa_fulfillment_id) has delivered_at, OR
-  //   (b) this vendor's workflow stage = 'delivered' / shiprocket_delivered_at is set, OR
-  //   (c) legacy fallback — this is the ONLY vendor on the order, it has no workflow
-  //       fulfillment mapping, and a (non-cancelled) fulfillment is delivered.
+  // Require both the vendor's delivered stage and an actual fulfillment timestamp.
+  // Only single-vendor legacy orders can use an unmapped fulfillment.
   const missing = await pool.query<{
     order_id: string;
-    order_updated_at: string | Date | null;
-    workflow_stage: string | null;
-    workflow_delivered_at: string | null;
-    workflow_alt_delivered_at: string | null;
+    metadata: Record<string, unknown> | null;
     own_fulfillment_delivered_at: string | Date | null;
     legacy_fulfillment_delivered_at: string | Date | null;
   }>(
@@ -1051,26 +1046,41 @@ export async function backfillVendorEarnings(
         LEFT JOIN product_variant pv ON oli.variant_id = pv.id
         LEFT JOIN product p ON COALESCE(oli.product_id, pv.product_id) = p.id
         WHERE p.metadata->>'vendor_id' = $1
-          AND LOWER(COALESCE(o.status, '')) NOT IN ('canceled', 'cancelled')
+          AND o.deleted_at IS NULL
+          AND oli.deleted_at IS NULL
+          AND o.is_draft_order IS NOT TRUE
+          AND o.status IN ('pending', 'completed')
+          AND NOT EXISTS (
+            SELECT 1 FROM return_request rr
+            WHERE rr.order_id = o.id AND rr.deleted_at IS NULL
+          )
+          AND EXISTS (
+            SELECT 1 FROM order_payment_collection opc
+            JOIN payment_collection pc ON pc.id = opc.payment_collection_id
+            JOIN payment pay ON pay.payment_collection_id = pc.id
+            WHERE opc.order_id = o.id
+              AND opc.deleted_at IS NULL AND pc.deleted_at IS NULL AND pay.deleted_at IS NULL
+              AND pc.status = 'completed' AND pc.amount > 0 AND pc.captured_amount >= pc.amount
+              AND COALESCE(pc.refunded_amount, 0) = 0
+              AND pay.captured_at IS NOT NULL AND pay.canceled_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM refund r WHERE r.payment_id = pay.id AND r.deleted_at IS NULL
+              )
+          )
           AND NOT EXISTS (
             SELECT 1 FROM vendor_earnings_log vel
-            WHERE vel.order_id = o.id AND vel.vendor_id = $1
+            WHERE vel.order_id IN (o.id, 'cancel-fee:' || o.id) AND vel.vendor_id = $1
           )
       )
       SELECT
         o.id AS order_id,
-        o.updated_at AS order_updated_at,
-        o.metadata->'vendor_order_workflows'->($1::text)->>'stage' AS workflow_stage,
-        o.metadata->'vendor_order_workflows'->($1::text)->>'shiprocket_delivered_at' AS workflow_delivered_at,
-        COALESCE(
-          o.metadata->'vendor_order_workflows'->($1::text)->>'self_delivered_at',
-          o.metadata->'vendor_order_workflows'->($1::text)->>'delivered_at'
-        ) AS workflow_alt_delivered_at,
+        o.metadata,
         (
           SELECT MAX(f.delivered_at)
           FROM order_fulfillment ofu
           JOIN fulfillment f ON f.id = ofu.fulfillment_id
           WHERE ofu.order_id = o.id
+            AND ofu.deleted_at IS NULL AND f.deleted_at IS NULL
             AND f.id = NULLIF(TRIM(o.metadata->'vendor_order_workflows'->($1::text)->>'medusa_fulfillment_id'), '')
             AND f.delivered_at IS NOT NULL
             AND f.canceled_at IS NULL
@@ -1094,6 +1104,7 @@ export async function backfillVendorEarnings(
             FROM order_fulfillment ofu
             JOIN fulfillment f ON f.id = ofu.fulfillment_id
             WHERE ofu.order_id = o.id
+              AND ofu.deleted_at IS NULL AND f.deleted_at IS NULL
               AND f.delivered_at IS NOT NULL
               AND f.canceled_at IS NULL
           )
@@ -1101,6 +1112,7 @@ export async function backfillVendorEarnings(
         END AS legacy_fulfillment_delivered_at
       FROM vendor_orders vo
       JOIN "order" o ON o.id = vo.order_id
+      WHERE o.metadata->'vendor_order_workflows'->($1::text)->>'stage' = 'delivered'
       ORDER BY o.id
     `,
     [vendorId]
@@ -1116,22 +1128,11 @@ export async function backfillVendorEarnings(
 
   for (const row of missing.rows) {
     const ownFulfillmentAt = parseDate(row.own_fulfillment_delivered_at);
-    const workflowAt =
-      parseDate(row.workflow_delivered_at) || parseDate(row.workflow_alt_delivered_at);
-    const workflowDelivered =
-      String(row.workflow_stage || "").toLowerCase() === "delivered" ||
-      Boolean(String(row.workflow_delivered_at || "").trim());
     const legacyAt = parseDate(row.legacy_fulfillment_delivered_at);
-
-    if (!ownFulfillmentAt && !workflowDelivered && !legacyAt) continue;
-
-    const deliveredAt =
-      ownFulfillmentAt ||
-      workflowAt ||
-      legacyAt ||
-      // Stage says delivered but no timestamp recorded — best available proxy.
-      parseDate(row.order_updated_at) ||
-      new Date();
+    const deliveredAt = ownFulfillmentAt || legacyAt;
+    const rates = readOrderSettlementRates(row.metadata, vendorId);
+    if (!deliveredAt || rates?.partner_linked === undefined) continue;
+    if ((await listOrderIdsAlreadyOnPayout(pool, vendorId, [row.order_id])).length) continue;
 
     // Net of cancelled / returned quantities (fully cancelled orders yield no rows).
     const earnings = await fetchVendorOrderEarnings(row.order_id, pool, {
@@ -1140,8 +1141,9 @@ export async function backfillVendorEarnings(
     const vendorRow = earnings.find((entry) => entry.vendor_id === vendorId);
     if (!vendorRow) continue;
 
-    await upsertVendorEarningRow(row.order_id, vendorRow, pool, deliveredAt);
-    created += 1;
+    if (await upsertVendorEarningRow(row.order_id, vendorRow, pool, deliveredAt, true)) {
+      created += 1;
+    }
   }
 
   return created;
@@ -1652,6 +1654,10 @@ export async function ensureVendorCancelledOrderLedgerRows(
       LEFT JOIN product_variant pv ON oli.variant_id = pv.id
       LEFT JOIN product p ON COALESCE(oli.product_id, pv.product_id) = p.id
       WHERE o.status = 'canceled'
+        AND o.deleted_at IS NULL
+        AND o.is_draft_order IS NOT TRUE
+        AND oi.deleted_at IS NULL
+        AND oli.deleted_at IS NULL
         AND p.metadata->>'vendor_id' = $1
         AND NOT EXISTS (
           SELECT 1

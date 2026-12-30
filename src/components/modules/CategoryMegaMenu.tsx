@@ -13,6 +13,7 @@ import {
   getCachedMegaMenuBanners,
 } from "@/lib/mega-menu-banner-cache";
 import { getCategoryMegaMenuConfig } from "@/lib/category-mega-menu.config";
+import { getCategoryHref, getChildCategoryHref } from "@/lib/sitemap-paths";
 
 export type MegaMenuCategory = {
   id: string;
@@ -26,15 +27,6 @@ const itemClassName =
 
 const chipClassName =
   "group flex min-w-0 items-center rounded-[var(--oweg-radius-md)] px-2 py-1.5 transition-colors duration-200 hover:bg-[var(--oweg-surface-tint)]";
-
-export function getSubcategoryHref(parentHandle?: string, subHandle?: string) {
-  if (!parentHandle || !subHandle) return "#";
-  return `/c/${encodeURIComponent(parentHandle)}/${encodeURIComponent(subHandle)}`;
-}
-
-export function getCategoryHref(handle?: string) {
-  return handle ? `/c/${encodeURIComponent(handle)}` : "#";
-}
 
 function childMatchesSlug(child: MegaMenuCategory, targetSlug: string) {
   const handleSlug = normalizeCategorySlug(child.handle);
@@ -73,7 +65,6 @@ export default function CategoryMegaMenu({
 }: CategoryMegaMenuProps) {
   const config = getCategoryMegaMenuConfig(category.handle);
   const popularItems = resolvePopularItems(category);
-  const parentHandle = category.handle || "";
   const categoryHandle = category.handle?.trim() ?? "";
   const [banners, setBanners] = React.useState<MegaMenuBannerSlide[]>(
     () => getCachedMegaMenuBanners(categoryHandle) ?? []
@@ -132,7 +123,7 @@ export default function CategoryMegaMenu({
               {popularItems.map((sub) => (
                 <CategoryLink
                   key={sub.id}
-                  href={getSubcategoryHref(parentHandle, sub.handle)}
+                  href={getChildCategoryHref(categoryHandle || category.id, sub)}
                   className={chipClassName}
                   onClick={onClose}
                 >
@@ -165,7 +156,7 @@ export default function CategoryMegaMenu({
             {category.children.map((sub) => (
               <CategoryLink
                 key={sub.id}
-                href={getSubcategoryHref(parentHandle, sub.handle)}
+                href={getChildCategoryHref(categoryHandle || category.id, sub)}
                 className={itemClassName}
                 onClick={onClose}
               >

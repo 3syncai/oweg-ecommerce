@@ -362,6 +362,18 @@ export const catalogIcons: { handle: string; title: string; kind: CatalogIconKin
     "src": "/icons/catalog/subcategory-clothing-jeans.svg"
   },
   {
+    "handle": "clothing-kids-wear",
+    "title": "Kids Wear",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-clothing-kids-wear.webp"
+  },
+  {
+    "handle": "sleep-wear",
+    "title": "Sleep Wear",
+    "kind": "subcategory",
+    "src": "/icons/catalog/subcategory-sleep-wear.webp"
+  },
+  {
     "handle": "clothing-women-s-bra",
     "title": "Women's Bra",
     "kind": "subcategory",

@@ -82,6 +82,15 @@ function parseSupplyChain(value: unknown): SupplyChain | null {
   return null
 }
 
+/** Forward booking weights are grams. Reverse booking still uses kilograms. */
+function grams(kg: number) {
+  return Math.max(1, Math.round(kg * 1000))
+}
+
+function volumetricKg(pkg: { length: number; breadth: number; height: number }) {
+  return (pkg.length * pkg.breadth * pkg.height) / 5000
+}
+
 export class ShadowfaxProvider implements EasyShipProvider {
   readonly name = "shadowfax" as const
   readonly displayName = "Shadowfax"
@@ -265,8 +274,8 @@ export class ShadowfaxProvider implements EasyShipProvider {
           product_value: value,
           payment_mode: cod ? "cod" : "prepaid",
           cod_amount: cod ? value : 0,
-          actual_weight: pkg.weight,
-          volumetric_weight: Math.round(((pkg.length * pkg.breadth * pkg.height) / 5000) * 1000) / 1000,
+          actual_weight: grams(pkg.weight),
+          volumetric_weight: grams(volumetricKg(pkg)),
           order_service: chain === "surface" ? "Surface" : "Regular",
           ...(gstin ? { gstin_number: gstin } : {}),
         },

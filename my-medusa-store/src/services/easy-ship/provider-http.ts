@@ -1,6 +1,6 @@
 import type { EasyShipCourier, EasyShipProviderName } from "./types"
 
-export const EASY_SHIP_PROVIDER_NAMES = ["itl", "shiprocket", "ekart", "xpressbees", "shadowfax"] as const
+export const EASY_SHIP_PROVIDER_NAMES = ["itl", "shiprocket", "ekart", "xpressbees", "shadowfax", "velocity"] as const
 
 export function isEasyShipProviderName(value: unknown): value is EasyShipProviderName {
   return typeof value === "string" && (EASY_SHIP_PROVIDER_NAMES as readonly string[]).includes(value)
@@ -49,6 +49,22 @@ export function text(value: unknown, fallback = ""): string {
   return s || fallback
 }
 
+function flattenError(value: unknown): string {
+  if (value == null || value === "") return ""
+  if (typeof value === "string") return value.trim()
+  if (Array.isArray(value)) return value.map(flattenError).filter(Boolean).join("; ")
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => {
+        const detail = flattenError(item)
+        return detail ? `${key}: ${detail}` : ""
+      })
+      .filter(Boolean)
+      .join("; ")
+  }
+  return String(value)
+}
+
 export async function requestJson(
   label: string,
   url: string,
@@ -70,14 +86,29 @@ export async function requestJson(
       throw new Error(`${label} returned a non-JSON response (HTTP ${response.status})`)
     }
     if (!response.ok) {
+      const errors =
+        flattenError(body?.errors) ||
+        flattenError(body?.error) ||
+        flattenError(body?.meta?.details)
       const message =
         body?.message ||
+        body?.meta?.message ||
         body?.error?.message ||
         body?.description ||
         body?.remark ||
         (typeof body?.error === "string" ? body.error : "") ||
         raw.slice(0, 200)
-      throw new Error(`${label} failed (HTTP ${response.status}): ${message || "request rejected"}`)
+      const description = flattenError(body?.description)
+      let detail =
+        errors && (!message || /^failure$/i.test(String(message).trim()) || message === errors)
+          ? errors
+          : errors && message
+            ? `${message}: ${errors}`
+            : message
+      if (description && !String(detail || "").includes(description)) {
+        detail = detail ? `${detail}: ${description}` : description
+      }
+      throw new Error(`${label} failed (HTTP ${response.status}): ${detail || "request rejected"}`)
     }
     return body
   } catch (error: any) {

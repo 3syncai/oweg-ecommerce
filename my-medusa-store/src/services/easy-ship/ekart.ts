@@ -304,7 +304,6 @@ export class EkartProvider implements EasyShipProvider {
       invoice_number: orderNumber,
       invoice_date: invoiceDate,
       consignee_name: customer.name.slice(0, 80),
-      consignee_alternate_phone: phone10(customer.phone),
       payment_mode: reverse ? "Pickup" : cod ? "COD" : "Prepaid",
       category_of_goods: text(process.env.EKART_CATEGORY_OF_GOODS, "Others"),
       products_desc: description,

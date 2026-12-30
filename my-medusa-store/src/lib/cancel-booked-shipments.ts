@@ -2,6 +2,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { getEasyShipProvider } from "../services/easy-ship"
 import { EkartProvider } from "../services/easy-ship/ekart"
 import { ShadowfaxProvider } from "../services/easy-ship/shadowfax"
+import { VelocityProvider } from "../services/easy-ship/velocity"
 import { XpressbeesProvider } from "../services/easy-ship/xpressbees"
 import { ShiprocketEasyShipProvider } from "../services/easy-ship/shiprocket-adapter"
 import { ItlProvider } from "../services/easy-ship/itl"
@@ -46,6 +47,9 @@ function providerForBooking(workflow: VendorOrderWorkflow): CancelProvider {
   }
   if (stored === "shadowfax") {
     return new ShadowfaxProvider()
+  }
+  if (stored === "velocity") {
+    return new VelocityProvider()
   }
   if (stored === "itl" || !stored) {
     const configured = getEasyShipProvider()

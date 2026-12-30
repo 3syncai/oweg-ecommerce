@@ -274,6 +274,20 @@ export default function ProductDetailPage({ productId, initialProduct }: Product
   // ProductSummary shows the flash price + countdown when one is active.
   // Without this the PDP silently shows the regular catalogue price.
   const selectedFlashSaleInfo = selectedSellerOffer?.flash_sale
+  const viewedProduct = useRef<string | null>(null)
+  useEffect(() => {
+    if (!product || productLoading || sellerOffersLoading || viewedProduct.current === product.id) return
+    const variant = selectedVariant ?? product.variants.find(item => item.id === product.variant_id)
+    if (!variant?.sku) return
+    const price = selectedFlashSaleInfo?.active ? selectedFlashSaleInfo.flash_sale_price : displayProduct?.price
+    if (price === undefined) return
+    viewedProduct.current = product.id
+    trackMetaEvent("ViewContent", [{
+      variant_sku: variant.sku,
+      quantity: 1,
+      unit_price: price,
+    }])
+  }, [product, productLoading, sellerOffersLoading, selectedVariant, selectedFlashSaleInfo, displayProduct])
   const [acceptedQuote, setAcceptedQuote] = useState("")
   const advertisedPrice = Number(searchParams?.get("deal"))
   const currentQuote = JSON.stringify([purchaseVariantId, displayProduct?.price, pinCode, quantity])
@@ -1179,6 +1193,7 @@ export default function ProductDetailPage({ productId, initialProduct }: Product
       if (typeof window !== "undefined") {
         const payload = {
           variantId,
+          sku: selectedVariant.sku,
           quantity: Math.max(1, quantity),
           title: product.title,
           variantTitle: selectedVariant ? (Object.entries(selectedVariant.options).filter(([, value]) => value && !/^default$/i.test(value)).map(([key, value]) => `${key}: ${value}`).join(' · ') || selectedVariant.title) : undefined,

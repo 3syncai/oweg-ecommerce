@@ -5,6 +5,7 @@ import { CategoryLink } from "@/components/modules/CategoryNavigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import CategoryIconTile from "@/components/ui/icons/CategoryIconTile";
 import { mobileCategoryArtwork } from "@/lib/mobile-category-artwork";
+import { getChildCategoryHref } from "@/lib/sitemap-paths";
 import type { MedusaCategory } from "@/services/medusa";
 import styles from "./CategoryHeader.module.css";
 
@@ -89,10 +90,9 @@ export function CategoryHeader({
         className={styles.rail}
       >
           {subcategories.map((subcat) => {
-            const subcatHandle = subcat.handle || subcat.id;
             const subcatTitle =
               subcat.title || subcat.name || "Subcategory";
-            const subcatHref = `/c/${categoryHandle}/${subcatHandle}`;
+            const subcatHref = getChildCategoryHref(categoryHandle, subcat);
 
             return (
               <CategoryLink

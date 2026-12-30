@@ -34,6 +34,7 @@ type OrderSummary = {
     product_id?: string;
     product?: { id?: string } | null;
     variant?: { product_id?: string; product?: { id?: string } | null } | null;
+    variant_sku?: string;
   }>;
   shipping_address?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
@@ -596,6 +597,10 @@ function OrderSuccessPageInner() {
   ]);
 
   const totalRupees = resolveOrderTotalRupees(order);
+  useEffect(() => {
+    if (order?.id === orderId && !authRequired) trackPurchase(order, totalRupees);
+  }, [order, orderId, authRequired, totalRupees]);
+
   useEffect(() => {
     if (!isOrderComplete || !order?.id || !order.items?.length) return;
     const eventKey = `oweg-ga4-purchase:${order.id}`;

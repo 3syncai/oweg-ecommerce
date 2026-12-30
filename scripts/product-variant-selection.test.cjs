@@ -7,6 +7,15 @@ function load(file,mocks={}){
   return module.exports;
 }
 const selection=load('src/lib/product-variant-selection.ts');
+test('numeric sizes display in ascending order without changing the original variant options',()=>{
+  const values=['10 yrs','8 yrs','6 yrs','4 yrs','2 yrs'];
+  const sorted=selection.displayOptionValues({title:'Size',values});
+  assert.deepEqual(Array.from(sorted),['2 yrs','4 yrs','6 yrs','8 yrs','10 yrs']);
+  assert.deepEqual(values,['10 yrs','8 yrs','6 yrs','4 yrs','2 yrs']);
+  assert.equal(selection.displayOptionValues({title:'Color',values}),values);
+  const letters=['S','M','L','XL'];
+  assert.equal(selection.displayOptionValues({title:'Size',values:letters}),letters);
+});
 const labels=load('src/lib/cart-variant-label.ts');
 const product={id:'prod',title:'Comfort Bra',price:324,mrp:364,discount:11,currency:'INR',images:[],categories:[],tags:[],highlights:[],variant_id:'v30',
   options:[{id:'colour',title:'Color',values:['Assorted']},{id:'size',title:'Size',values:['30B','32B','44C']}],
@@ -42,6 +51,8 @@ const Summary=load('src/app/productDetail/components/ProductSummary.tsx',{
   'lucide-react':new Proxy({},{get:()=>()=>null}),
   '@/lib/medusa':{isVariantPurchasable:v=>v.inventory_quantity>0,resolveColorImageUrls:()=>[]},
   '@/lib/flash-sale-display':load('src/lib/flash-sale-display.ts'),
+  '@/lib/wallet-policy':load('src/lib/wallet-policy.ts'),
+  '@/lib/product-variant-selection':selection,
   '@/components/flash-sale/FlashSaleBadge':{FlashSaleBadge:()=>null},
   '../ProductDetail.module.css':new Proxy({},{get:(_,key)=>String(key)}),
 }).default;

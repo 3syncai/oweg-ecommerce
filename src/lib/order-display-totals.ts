@@ -1,4 +1,5 @@
 import { cartLineAmountRupees } from "@/lib/cart-helpers";
+import { publicCatalogSku } from "@/lib/catalog-sku";
 import { getPool } from "@/lib/wallet-ledger";
 
 export type OrderDisplayTotals = {
@@ -198,7 +199,8 @@ export function normalizeOrderForCustomer(order: Record<string, unknown>): Recor
             (itemMetadata && typeof itemMetadata.variant_id === "string"
               ? itemMetadata.variant_id
               : undefined);
-          const product = variantRecord?.product as { id?: string; handle?: string } | undefined;
+          const product = variantRecord?.product as { id?: string; handle?: string; metadata?: Record<string, unknown> } | undefined;
+          const sku = publicCatalogSku(record.variant_sku || variantRecord?.sku, product?.metadata);
           const productId =
             (typeof record.product_id === "string" && record.product_id) ||
             (typeof variantRecord?.product_id === "string" && variantRecord.product_id) ||
@@ -215,6 +217,7 @@ export function normalizeOrderForCustomer(order: Record<string, unknown>): Recor
             total: lineTotal,
             thumbnail: (record.thumbnail as string) || (record.image_url as string),
             ...(variantId ? { variant_id: variantId } : {}),
+            ...(sku ? { variant_sku: sku } : {}),
             ...(productId ? { product_id: productId } : {}),
             ...(productHandle ? { product_handle: productHandle } : {}),
             _itemId: itemId,
