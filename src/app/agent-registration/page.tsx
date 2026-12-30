@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { ArrowRight, HandHeart, MapPin, PhoneCall, Users } from "lucide-react";
-import Link from "next/link";
 import styles from "./AgentRegistration.module.css";
+
+const partnerPortal = "https://partner.oweg.in/";
 
 const highlights = [
   { title: "Hyperlocal leads", copy: "Get orders from nearby pin codes and earn on every fulfilled delivery.", icon: MapPin },
@@ -21,10 +22,10 @@ export default function AgentRegistrationPage() {
               Guide shoppers, collect orders, and assist with doorstep deliveries. We handle catalog, pricing, and payouts.
             </p>
             <div className={styles.heroActions}>
-              <Link href="mailto:partners@oweg.in?subject=Join%20OWEG%20as%20Agent" className={styles.applyLink}>
+              <a href={partnerPortal} className={styles.applyLink}>
                 Apply now <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-              <span className={styles.emailNote}>Apply by email · partners@oweg.in</span>
+              </a>
+              <span className={styles.emailNote}>Apply on partner.oweg.in</span>
             </div>
           </div>
           <div className={styles.community} aria-hidden="true">
@@ -71,10 +72,10 @@ export default function AgentRegistrationPage() {
         </section>
 
         <section className={styles.invitation} aria-labelledby="apply-heading">
-          <div><h2 id="apply-heading">Ready to grow with OWEG?</h2><p>Get in touch with our partner team to get started.</p></div>
-          <Link href="mailto:partners@oweg.in?subject=Join%20OWEG%20as%20Agent" className={styles.applyLink}>
+          <div><h2 id="apply-heading">Ready to grow with OWEG?</h2><p>Apply through the OWEG Partner portal.</p></div>
+          <a href={partnerPortal} className={styles.applyLink}>
             Apply now <ArrowRight size={18} aria-hidden="true" />
-          </Link>
+          </a>
         </section>
       </div>
     </div>
@@ -83,5 +84,5 @@ export default function AgentRegistrationPage() {
 
 export const metadata: Metadata = {
   title: "Become an OWEG agent",
-  description: "Learn about the OWEG agent programme and how to contact the partner team.",
+  description: "Learn about the OWEG agent programme and apply through the Partner portal.",
 };
