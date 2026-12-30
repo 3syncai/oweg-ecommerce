@@ -42,6 +42,39 @@ test('direct and saved category links show the same children and include their p
   assert.equal((await open(clothing.handle, kids.handle, sleep.handle)).category, sleep);
 });
 
+test('an empty prefetched category is checked again before showing zero products', () => {
+  const { useCategoryProducts } = load('src/hooks/useCategoryProducts.ts', {
+    '@tanstack/react-query': { useQuery: options => options },
+    '@/services/medusa': {},
+  });
+  const empty = { products: [], count: 0 };
+  const populated = { products: [{ id: 'item' }], count: 1 };
+  const options = useCategoryProducts('jewellery', {}, empty);
+  assert.equal(options.initialData, undefined);
+  assert.equal(options.placeholderData, undefined);
+  assert.equal(options.staleTime({ state: { data: empty } }), 0);
+  assert.equal(useCategoryProducts('jewellery', {}, populated).initialData, populated);
+  assert.equal(options.staleTime({ state: { data: populated } }), 300000);
+});
+
+test('failed category reads cannot become a cached empty catalogue', async () => {
+  const medusa = load('src/lib/medusa.ts', {
+    '../../my-medusa-store/src/shared/featured-products': {},
+    './price-lists': {},
+    './catalog-product-group': {},
+    './catalog-sku': {},
+    './stock-availability': {},
+    './home-subcategories': { isStorefrontCategoryGroup: () => false },
+    './sitemap-paths': {},
+  }, {
+    process: { env: { MEDUSA_BACKEND_URL: 'http://localhost:9000' } },
+    URLSearchParams,
+    AbortSignal,
+    fetch: async () => { throw new Error('Backend unavailable'); },
+  });
+  await assert.rejects(medusa.fetchProductsByCategoryIds(['parent', 'child']), /Backend unavailable/);
+});
+
 test('category endpoint reads current ranks without the old upstream/CDN cache', async () => {
   let calls = 0;
   const api = load('src/app/api/medusa/categories/route.ts', {

@@ -724,6 +724,7 @@ export async function fetchProductsByCategoryIds(
     ),
   ];
 
+  let emptyPage: MedusaProductListResult | undefined;
   for (const params of candidates) {
     try {
       const result = await fetchStoreProducts(params);
@@ -733,22 +734,21 @@ export async function fetchProductsByCategoryIds(
           count: result.count,
         };
       }
+      if (Array.isArray(result.products)) emptyPage = result;
     } catch {
       // try next candidate / fallback below
     }
   }
 
+  // A successful empty page is authoritative. If both batch requests failed,
+  // propagate fallback failures instead of caching an outage as zero inventory.
+  if (emptyPage) return emptyPage;
   const perCategoryLimit = Math.min(
     60,
     Math.max(limit, Math.ceil(limit / uniqueIds.length)),
   );
   const batches = await Promise.all(
-    uniqueIds.map((id) =>
-      fetchProductsByCategoryId(id, perCategoryLimit).catch(() => ({
-        products: [] as MedusaProduct[],
-        count: 0,
-      })),
-    ),
+    uniqueIds.map((id) => fetchProductsByCategoryId(id, perCategoryLimit)),
   );
   const merged = dedupeMedusaProducts(batches.flatMap((b) => b.products));
   const count = batches.reduce((sum, b) => sum + (b.count || 0), 0);
