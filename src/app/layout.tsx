@@ -27,6 +27,7 @@ import NativeStatusBar from "@/components/mobile/NativeStatusBar";
 import { CategoryNavigationProvider } from "@/components/modules/CategoryNavigation";
 import PWAInstallPrompt from "./components/PWAInstallPrompt";
 import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
+import MetaPixel from "@/components/analytics/MetaPixel";
 
 /** Self-hosted so CI/build does not depend on fonts.gstatic.com */
 const manrope = localFont({
@@ -110,6 +111,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <GoogleAnalytics />
+        <MetaPixel />
         <Providers>
           <DebugControllerProvider>
             <AuthProvider>

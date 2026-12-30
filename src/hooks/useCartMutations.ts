@@ -70,7 +70,10 @@ export function useAddToCart() {
       pendingAdds.set(key, request);
       return request;
     },
-    onSuccess: () => { clearStaleBuyNowSnapshot(); warmRazorpayCheckout(); },
+    onSuccess: () => {
+      clearStaleBuyNowSnapshot();
+      warmRazorpayCheckout();
+    },
   });
 }
 

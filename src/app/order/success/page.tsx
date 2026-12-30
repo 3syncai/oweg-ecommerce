@@ -31,6 +31,9 @@ type OrderSummary = {
     thumbnail?: string;
     variant_title?: string;
     variant_id?: string;
+    product_id?: string;
+    product?: { id?: string } | null;
+    variant?: { product_id?: string; product?: { id?: string } | null } | null;
     variant_sku?: string;
   }>;
   shipping_address?: Record<string, unknown>;
@@ -601,8 +604,9 @@ function OrderSuccessPageInner() {
   useEffect(() => {
     if (!isOrderComplete || !order?.id || !order.items?.length) return;
     const eventKey = `oweg-ga4-purchase:${order.id}`;
+    let gaAlreadySent = false;
     try {
-      if (sessionStorage.getItem(eventKey)) return;
+      gaAlreadySent = Boolean(sessionStorage.getItem(eventKey));
     } catch {
       // GA4 also de-duplicates purchase events by transaction_id.
     }
@@ -630,19 +634,21 @@ function OrderSuccessPageInner() {
     const discountFactor = grossItemsValue > 0 ? value / grossItemsValue : 1;
     const items = rawItems.map(item => ({ ...item, price: Math.round(item.price * discountFactor * 100) / 100 }));
     const currency = (order.currency_code || "INR").toUpperCase();
-    try {
-      sessionStorage.setItem(eventKey, "sent");
-    } catch {
-      // transaction_id still protects against duplicate purchase reporting.
+    if (!gaAlreadySent) {
+      try {
+        sessionStorage.setItem(eventKey, "sent");
+      } catch {
+        // transaction_id still protects against duplicate purchase reporting.
+      }
+      sendGa4Event("purchase", {
+        transaction_id: order.id,
+        value,
+        currency,
+        shipping,
+        tax,
+        items,
+      });
     }
-    sendGa4Event("purchase", {
-      transaction_id: order.id,
-      value,
-      currency,
-      shipping,
-      tax,
-      items,
-    });
   }, [isOrderComplete, order]);
   // Do not invent wallet rewards from the order total; the ledger owns eligibility.
   const coinsEarned = null;
