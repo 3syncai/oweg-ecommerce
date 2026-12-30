@@ -98,6 +98,7 @@ export async function bookEasyShipmentForVendor(
     length,
     breadth,
     height,
+    workflow: existing || null,
   }) as Record<string, unknown>
 
   // ITL live: pickup_location is ITLWH:{warehouse_id}; also pass logistics name
