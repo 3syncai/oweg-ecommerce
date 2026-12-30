@@ -145,7 +145,7 @@ type OrderLike = {
   metadata?: Record<string, unknown> | null
   summary?: Record<string, any> | null
   currency_code?: string | null
-  created_at?: string
+  created_at?: string | Date
   items?: any[]
   fulfillments?: any[]
   shipping_address?: any
@@ -875,7 +875,10 @@ export function formatVendorOrder(
 ) {
   const vendorItems = pickVendorItems(order, vendorProductIds)
   const workflow = withRecoveredAcceptanceDeadline(
-    getVendorWorkflow(order.metadata, vendorId), order.metadata, vendorId, order.created_at
+    getVendorWorkflow(order.metadata, vendorId),
+    order.metadata,
+    vendorId,
+    order.created_at instanceof Date ? order.created_at.toISOString() : order.created_at
   )
   const stage = deriveVendorStage(order, workflow)
   const total = vendorItems.reduce(
