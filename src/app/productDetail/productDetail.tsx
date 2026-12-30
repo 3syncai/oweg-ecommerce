@@ -52,6 +52,7 @@ import { useAuth } from '@/contexts/AuthProvider'
 import ProductAlerts from '@/components/product/ProductAlerts'
 import { useDeliveryLocation } from '@/contexts/DeliveryLocationProvider'
 import { useAddToCart } from '@/hooks/useCartMutations'
+import { trackMetaPixel } from '@/components/analytics/MetaPixel'
 import HealthCareAgeGate from '@/components/modules/HealthCareAgeGate'
 import SellerOffers from '@/components/modules/SellerOffers'
 import { useSellerOffers } from '@/hooks/useSellerOffers'
@@ -112,6 +113,7 @@ export default function ProductDetailPage({ productId, initialProduct }: Product
   const searchParams = useSearchParams()
   const openReview = searchParams?.get('tab') === 'reviews'
   const lastProductPage = useRef<string | null>(null)
+  const lastMetaViewContent = useRef<string | null>(null)
 
   useLayoutEffect(() => {
     const page = `${pathname}:${productId}`
@@ -236,6 +238,18 @@ export default function ProductDetailPage({ productId, initialProduct }: Product
       discount: selectedSellerOffer ? Math.max(0, Math.round(((selectedVariant.mrp - selectedSellerOffer.price) / selectedVariant.mrp) * 100)) || 0 : selectedVariant.discount,
     }
   }, [product, selectedVariant, purchaseVariantId, selectedSellerOffer])
+
+  useEffect(() => {
+    if (!product?.id) return
+    if (lastMetaViewContent.current === product.id) return
+    lastMetaViewContent.current = product.id
+    const price = Number(displayProduct?.price ?? product.price)
+    trackMetaPixel('ViewContent', {
+      content_type: 'product',
+      content_ids: [product.id],
+      ...(Number.isFinite(price) && price >= 0 ? { value: price, currency: 'INR' } : {}),
+    })
+  }, [product?.id, product?.price, displayProduct?.price])
 
   const handleOptionChange = useCallback((optionTitle: string, value: string) => {
     if (!product?.variants?.length || !product.options?.length) {

@@ -9,6 +9,7 @@ import { useCartSummary } from "@/contexts/CartProvider";
 import { checkoutConfirmationState, confirmationPollDelay } from "@/lib/checkout-confirmation";
 import { fetchCheckoutOrder, type CheckoutOrderFetchResult } from "@/lib/checkout-order-request";
 import { sendGa4Event } from "@/components/analytics/GoogleAnalytics";
+import { trackMetaPixel } from "@/components/analytics/MetaPixel";
 import { submitRazorpayConfirmation } from "@/lib/razorpay-confirm-client";
 
 type OrderSummary = {
@@ -30,6 +31,9 @@ type OrderSummary = {
     thumbnail?: string;
     variant_title?: string;
     variant_id?: string;
+    product_id?: string;
+    product?: { id?: string } | null;
+    variant?: { product_id?: string; product?: { id?: string } | null } | null;
   }>;
   shipping_address?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
@@ -595,8 +599,9 @@ function OrderSuccessPageInner() {
   useEffect(() => {
     if (!isOrderComplete || !order?.id || !order.items?.length) return;
     const eventKey = `oweg-ga4-purchase:${order.id}`;
+    let gaAlreadySent = false;
     try {
-      if (sessionStorage.getItem(eventKey)) return;
+      gaAlreadySent = Boolean(sessionStorage.getItem(eventKey));
     } catch {
       // GA4 also de-duplicates purchase events by transaction_id.
     }
@@ -624,19 +629,39 @@ function OrderSuccessPageInner() {
     const discountFactor = grossItemsValue > 0 ? value / grossItemsValue : 1;
     const items = rawItems.map(item => ({ ...item, price: Math.round(item.price * discountFactor * 100) / 100 }));
     const currency = (order.currency_code || "INR").toUpperCase();
-    try {
-      sessionStorage.setItem(eventKey, "sent");
-    } catch {
-      // transaction_id still protects against duplicate purchase reporting.
+    if (!gaAlreadySent) {
+      try {
+        sessionStorage.setItem(eventKey, "sent");
+      } catch {
+        // transaction_id still protects against duplicate purchase reporting.
+      }
+      sendGa4Event("purchase", {
+        transaction_id: order.id,
+        value,
+        currency,
+        shipping,
+        tax,
+        items,
+      });
     }
-    sendGa4Event("purchase", {
-      transaction_id: order.id,
-      value,
-      currency,
-      shipping,
-      tax,
-      items,
-    });
+    if (totalRupees !== undefined) {
+      const metaKey = `oweg-meta-pixel-purchase:${order.id}`;
+      try {
+        if (sessionStorage.getItem(metaKey)) return;
+        sessionStorage.setItem(metaKey, "sent");
+      } catch {
+        // Meta's event ID also de-duplicates retries for this order.
+      }
+      const contentIds = order.items
+        .map(item => item.product_id ?? item.product?.id ?? item.variant?.product_id ?? item.variant?.product?.id)
+        .filter((id): id is string => typeof id === "string" && !!id);
+      trackMetaPixel("Purchase", {
+        value: totalRupees,
+        currency: "INR",
+        content_type: "product",
+        ...(contentIds.length ? { content_ids: [...new Set(contentIds)] } : {}),
+      }, order.id);
+    }
   }, [isOrderComplete, order]);
   // Do not invent wallet rewards from the order total; the ledger owns eligibility.
   const coinsEarned = null;

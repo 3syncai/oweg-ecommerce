@@ -33,6 +33,7 @@ import {maxRedeemableCoins as getMaxRedeemableCoins,eligibleCoinDiscount} from "
 import { findMatchingCustomerAddress } from "@/lib/customer-address-dedupe";
 import styles from "@/components/shopping/Shopping.module.css";
 import { cartVariantLabel } from "@/lib/cart-variant-label";
+import { trackMetaPixel } from "@/components/analytics/MetaPixel";
 
 type CartItem = {
   id: string;
@@ -1777,6 +1778,20 @@ function CheckoutPageInner() {
   };
 
   const cartItems = cart?.items || [];
+  const pixelCheckoutSent = useRef(false);
+  useEffect(() => {
+    if (loadingCart || !cartItems.length || pixelCheckoutSent.current) return;
+    pixelCheckoutSent.current = true;
+    const value = cartItems.reduce((sum, item) => sum + Math.max(0, Number(item.unit_price) || 0) * Math.max(1, Number(item.quantity) || 1), 0);
+    const ids = cartItems.map(item => item.product_id ?? item.variant?.product_id).filter((id): id is string => typeof id === "string" && !!id);
+    trackMetaPixel("InitiateCheckout", {
+      content_type: "product",
+      content_ids: [...new Set(ids)],
+      num_items: cartItems.reduce((sum, item) => sum + Math.max(1, Number(item.quantity) || 1), 0),
+      value,
+      currency: (cart?.currency_code || "INR").toUpperCase(),
+    });
+  }, [loadingCart, cartItems, cart?.currency_code]);
   const reviewCart = !isBuyNow && /out of stock|requested quantity/i.test(formError)
     ? <a href="/cart" className="ml-2 font-semibold underline">Review cart</a>
     : null;
