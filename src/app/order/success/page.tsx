@@ -9,7 +9,7 @@ import { useCartSummary } from "@/contexts/CartProvider";
 import { checkoutConfirmationState, confirmationPollDelay } from "@/lib/checkout-confirmation";
 import { fetchCheckoutOrder, type CheckoutOrderFetchResult } from "@/lib/checkout-order-request";
 import { sendGa4Event } from "@/components/analytics/GoogleAnalytics";
-import { trackMetaPixel } from "@/components/analytics/MetaPixel";
+import { trackPurchase } from "@/components/analytics/MetaPixel";
 import { submitRazorpayConfirmation } from "@/lib/razorpay-confirm-client";
 
 type OrderSummary = {
@@ -648,24 +648,6 @@ function OrderSuccessPageInner() {
         tax,
         items,
       });
-    }
-    if (totalRupees !== undefined) {
-      const metaKey = `oweg-meta-pixel-purchase:${order.id}`;
-      try {
-        if (sessionStorage.getItem(metaKey)) return;
-        sessionStorage.setItem(metaKey, "sent");
-      } catch {
-        // Meta's event ID also de-duplicates retries for this order.
-      }
-      const contentIds = order.items
-        .map(item => item.product_id ?? item.product?.id ?? item.variant?.product_id ?? item.variant?.product?.id)
-        .filter((id): id is string => typeof id === "string" && !!id);
-      trackMetaPixel("Purchase", {
-        value: totalRupees,
-        currency: "INR",
-        content_type: "product",
-        ...(contentIds.length ? { content_ids: [...new Set(contentIds)] } : {}),
-      }, order.id);
     }
   }, [isOrderComplete, order]);
   // Do not invent wallet rewards from the order total; the ledger owns eligibility.

@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect } from "react";
 import { extractCartItems, type CartApiPayload } from "@/lib/cart-helpers";
 import { checkoutConfirmationState, type ConfirmationSnapshot } from "@/lib/checkout-confirmation";
 import { publicCatalogSku } from "@/lib/catalog-sku";
@@ -40,7 +43,7 @@ declare global {
 }
 
 type Line = {
-  product?: { metadata?: Record<string, unknown> };
+  product?: { id?: string; metadata?: Record<string, unknown> } | null;
   variant_id?: string;
   variant_sku?: string;
   quantity: number;
@@ -49,7 +52,7 @@ type Line = {
   variant?: {
     id?: string;
     sku?: string;
-    product?: { metadata?: Record<string, unknown> };
+    product?: { id?: string; metadata?: Record<string, unknown> } | null;
   } | null;
 };
 
@@ -85,6 +88,7 @@ function getPixel() {
 
 type EventName = "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase";
 const sentPurchases = new Set<string>();
+let pageViewSent = false;
 
 export function trackMetaEvent(event: EventName, lines: Line[], total?: number, orderId?: string) {
   if (typeof window === "undefined" || !lines.length) return;
@@ -147,4 +151,13 @@ export function trackCartAddition(data: CartApiPayload, requestedVariant: string
 export function trackPurchase(order: ConfirmationSnapshot & { items?: Line[] }, total?: number) {
   if (total === undefined || !checkoutConfirmationState(order).complete) return;
   trackMetaEvent("Purchase", order.items ?? [], total, order.id);
+}
+
+export default function MetaPixel() {
+  useEffect(() => {
+    if (pageViewSent) return;
+    pageViewSent = true;
+    getPixel()("trackSingle", pixelId, "PageView");
+  }, []);
+  return null;
 }

@@ -12,7 +12,6 @@ import { queueCartWrite, writeCart } from "@/lib/cart-client";
 import { clearStaleBuyNowSnapshot } from "@/lib/checkout-redirects";
 import { warmRazorpayCheckout } from "@/lib/razorpay-warmup";
 import { notifyCartAddError, notifyCartAddSuccess, notifyCartUnavailable, notifyQuantityUpdated, notifyRemoveItem } from "@/lib/notifications";
-import { trackMetaPixel } from "@/components/analytics/MetaPixel";
 
 export const CART_MUTATION_KEY = ["cart-mutation"] as const;
 type AddToCartParams = { variant_id: string; quantity?: number; seller_selected?: boolean; delivery_pincode?: string; expected_flash_price?: number; animationSource?: CartFlight };
@@ -71,28 +70,9 @@ export function useAddToCart() {
       pendingAdds.set(key, request);
       return request;
     },
-    onSuccess: (data, variables) => {
+    onSuccess: () => {
       clearStaleBuyNowSnapshot();
       warmRazorpayCheckout();
-      const root = (data.cart && typeof data.cart === "object" ? data.cart : data) as Record<string, unknown>;
-      const lines = Array.isArray(root.items) ? root.items : Array.isArray(root.line_items) ? root.line_items : [];
-      const line = lines.find((candidate) => {
-        if (!candidate || typeof candidate !== "object") return false;
-        const item = candidate as Record<string, unknown>;
-        const variant = item.variant && typeof item.variant === "object" ? item.variant as Record<string, unknown> : {};
-        return String(item.variant_id ?? variant.id ?? "") === variables.variant_id;
-      }) as Record<string, unknown> | undefined;
-      const variant = line?.variant && typeof line.variant === "object" ? line.variant as Record<string, unknown> : {};
-      const product = variant.product && typeof variant.product === "object" ? variant.product as Record<string, unknown> : {};
-      const productId = line?.product_id ?? variant.product_id ?? product.id;
-      const price = Number(line?.unit_price ?? line?.price);
-      if (productId) trackMetaPixel("AddToCart", {
-        content_type: "product",
-        content_ids: [String(productId)],
-        content_name: String(product.title ?? product.name ?? ""),
-        value: (Number.isFinite(price) ? price : 0) * (variables.quantity ?? 1),
-        currency: String(root.currency_code ?? "INR").toUpperCase(),
-      });
     },
   });
 }
