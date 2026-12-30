@@ -267,6 +267,11 @@ export default defineMiddlewares({
       middlewares: [],
     },
     {
+      matcher: "/admin/blogs/images",
+      method: ["POST"],
+      bodyParser: false,
+    },
+    {
       matcher: "/store/push-subscriptions",
       method: ["GET", "POST", "DELETE"],
       middlewares: [authenticate("customer", ["session", "bearer"])],

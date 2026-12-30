@@ -4,207 +4,657 @@ export const privacyPolicy: PolicyDocument = {
   badge: "Privacy Policy",
   title: "Privacy Policy",
   intro: [
-    "Thank you for choosing to be part of our community at Ascent RetechnoIndia Pvt Ltd. (\"Company\", \"we\", \"us\", or \"our\"). We are committed to protecting your personal information and your right to privacy. If you have any questions or concerns about our policy, or our practices with regards to your personal information, please contact us at owegonline@oweg.in",
-    "When you visit our website www.oweg.in, mobile application, and use our services, you trust us with your personal information. We take your privacy very seriously. In this privacy notice, we describe our privacy policy. We seek to explain to you in the clearest way possible what information we collect, how we use it and what rights you have in relation to it. We hope you take some time to read through it carefully, as it is important. If there are any terms in this privacy policy that you do not agree with, please discontinue use of our Sites or Apps and our services.",
-    'This privacy policy applies to all information collected through our website (such as www.oweg.in), mobile application, ("Apps"), and/or any related services, sales, marketing or events (we refer to them collectively in this privacy policy as the "Sites").',
-    "Please read this privacy policy carefully as it will help you make informed decisions about sharing your personal information with us.",
+    "At OWEG, we value your trust and are committed to protecting your privacy and personal information.",
+    "This Privacy Policy explains how Ascent Retechno India Private Limited, operating under the brand name OWEG, collects, uses, processes, stores, shares and protects personal information when you access our website, mobile application or related services.",
+    "By using our platform, you acknowledge this Privacy Policy. Where consent is required by applicable law, we will obtain it separately.",
   ],
   sections: [
     {
-      title: "Table of Contents",
-      bullets: [
-        "1. WHAT INFORMATION DO WE COLLECT?",
-        "2. HOW DO WE USE YOUR INFORMATION?",
-        "3. WILL YOUR INFORMATION BE SHARED WITH ANYONE?",
-        "4. DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?",
-        "5. DO WE USE GOOGLE MAPS?",
-        "6. HOW DO WE HANDLE YOUR SOCIAL LOGINS?",
-        "7. HOW LONG DO WE KEEP YOUR INFORMATION?",
-        "8. HOW DO WE KEEP YOUR INFORMATION SAFE?",
-        "9. WHAT ARE YOUR PRIVACY RIGHTS?",
-        "10. CONTROLS FOR DO-NOT-TRACK FEATURES",
-        "11. DO CALIFORNIA RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?",
-        "12. DO WE MAKE UPDATES TO THIS POLICY?",
-        "13. HOW CAN YOU CONTACT US ABOUT THIS POLICY?",
-      ],
-    },
-    {
-      title: "1. WHAT INFORMATION DO WE COLLECT?",
-      subsections: [
-        {
-          title: "Personal information you disclose to us",
-          paragraphs: [
-            "In Short: We collect personal information that you provide to us such as name, address, contact information, passwords and security data, payment information, and social media login data.",
-            "We collect personal information that you voluntarily provide to us when registering at the Sites or Apps, expressing an interest in obtaining information about us or our products and services, when participating in activities on the Sites or Apps or otherwise contacting us.",
-            "The personal information that we collect depends on the context of your interactions with us and the Sites or Apps, the choices you make and the products and features you use. The personal information we collect can include the following:",
-          ],
-          bullets: [
-            "Name and Contact Data. We collect your first and last name, email address, postal address, phone number, and other similar contact data.",
-            "Credentials. We collect passwords, password hints, and similar security information used for authentication and account access.",
-            "Payment Data. We collect data necessary to process your payment if you make purchases, such as your payment instrument number (such as a credit card number), and the security code associated with your payment instrument. All payment data is stored by our payment processor and you should review its privacy policies and contact the payment processor directly to respond to your questions.",
-            'Social Media Login Data. We provide you with the option to register using social media account details, like your Facebook, Twitter or other social media account. If you choose to register in this way, we will collect the Information described in the section called "HOW DO WE HANDLE YOUR SOCIAL LOGINS" below.',
-            "All personal information that you provide to us must be true, complete and accurate, and you must notify us of any changes to such personal information.",
-          ],
-        },
-        {
-          title: "Information automatically collected",
-          paragraphs: [
-            "In Short: Some information – such as IP address and/or browser and device characteristics – is collected automatically when you visit our Sites or Apps.",
-            "We automatically collect certain information when you visit, use or navigate the Sites or Apps. This information does not reveal your specific identity (like your name or contact information) but may include device and usage information, such as your IP address, browser and device characteristics, operating system, language preferences, referring URLs, device name, country, location, information about how and when you use our Sites or Apps and other technical information. This information is primarily needed to maintain the security and operation of our Sites or Apps, and for our internal analytics and reporting purposes.",
-            "Like many businesses, we also collect information through cookies and similar technologies.",
-          ],
-        },
-        {
-          title: "Information collected through our Apps",
-          paragraphs: [
-            "In Short: We may collect information regarding your geo-location, mobile device, push notifications, when you use our apps.",
-            "If you use our Apps, we may also collect the following information:",
-          ],
-          bullets: [
-            "Geo-Location Information. We may request access or permission to and track location-based information from your mobile device, either continuously or while you are using our mobile application, to provide location-based services. If you wish to change our access or permissions, you may do so in your device's settings.",
-            "Mobile Device Access. We may request access or permission to certain features from your mobile device, including your mobile device's camera, contacts, microphone, camera, contacts, and other features. If you wish to change our access or permissions, you may do so in your device's settings.",
-            "Mobile Device Data. We may automatically collect device information (such as your mobile device ID, model and manufacturer), operating system, version information and IP address.",
-            "Push Notifications. We may request to send you push notifications regarding your account or the mobile application. If you wish to opt-out from receiving these types of communications, you may turn them off in your device's settings.",
-          ],
-        },
-        {
-          title: "Information collected from other sources",
-          paragraphs: [
-            "In Short: We may collect limited data from public databases, marketing partners, social media platforms, and other outside sources.",
-            "We may obtain information about you from other sources, such as public databases, joint marketing partners, social media platforms (such as Facebook), as well as from other third parties. Examples of the information we receive from other sources include: social media profile information (your name, gender, birthday, email, current city, state and country, user identification numbers for your contacts, profile picture URL and any other information that you choose to make public); marketing leads and search results and links, including paid listings (such as sponsored links).",
-          ],
-        },
-      ],
-    },
-    {
-      title: "2. HOW DO WE USE YOUR INFORMATION?",
+      title: "1. Scope of Privacy Policy",
       paragraphs: [
-        "In Short: We process your information for purposes based on legitimate business interests, the fulfillment of our contract with you, compliance with our legal obligations, and/or your consent.",
-        "We use personal information collected via our Sites or Apps for a variety of business purposes described below. We process your personal information for these purposes in reliance on our legitimate business interests, in order to enter into or perform a contract with you, with your consent, and/or for compliance with our legal obligations. We indicate the specific processing grounds we rely on next to each purpose listed below.",
+        "This Privacy Policy applies to:",
       ],
       bullets: [
-        "To send you marketing and promotional communications. We and/or our third party marketing partners may use the personal information you send to us for our marketing purposes, if this is in accordance with your marketing preferences. You can opt-out of our marketing emails at any time (see the \"WHAT ARE YOUR PRIVACY RIGHTS\" below).",
-        "Request Feedback. We may use your information to request feedback and to contact you about your use of our Sites or Apps.",
-        "To enable user-to-user communications. We may use your information in order to enable user-to-user communications with each user's consent.",
-        "For other Business Purposes. We may use your information for other Business Purposes, such as data analysis, identifying usage trends, determining the effectiveness of our promotional campaigns and to evaluate and improve our Sites or Apps, products, services, marketing and your experience.",
+        "OWEG website – www.oweg.in.",
+        "OWEG Android and iOS mobile applications.",
+        "Customer registration and account management.",
+        "Online purchases and transactions.",
+        "Customer support services.",
+        "Rewards and loyalty programmes.",
+        "Promotional and marketing communications.",
+        "Warranty registration and complaint management.",
+        "Other services provided through the OWEG platform.",
       ],
     },
     {
-      title: "3. WILL YOUR INFORMATION BE SHARED WITH ANYONE?",
+      title: "2. Information We Collect",
       paragraphs: [
-        "In Short: We only share information with your consent, to comply with laws, to protect your rights, or to fulfill business obligations.",
-        "We may process or share data based on the following legal basis:",
-      ],
-      bullets: [
-        "Consent: We may process your data if you have given us specific consent to use your personal information in a specific purpose.",
-        "Legitimate Interests: We may process your data when it is reasonably necessary to achieve our legitimate business interests.",
-        "Performance of a Contract: Where we have entered into a contract with you, we may process your personal information to fulfill the terms of our contract.",
-        "Legal Obligations: We may disclose your information where we are legally required to do so in order to comply with applicable law, governmental requests, a judicial proceeding, court order, or legal process, such as in response to a court order or a subpoena (including in response to public authorities to meet national security or law enforcement requirements).",
-        "Vital Interests: We may disclose your information where we believe it is necessary to investigate, prevent, or take action regarding potential violations of our policies, suspected fraud, situations involving potential threats to the safety of any person and illegal activities, or as evidence in litigation in which we are involved.",
-        "Vendors, Consultants and Other Third-Party Service Providers. We may share your data with third party vendors, service providers, contractors or agents who perform services for us or on our behalf and require access to such information to do that work. Examples include: payment processing, data analysis, email delivery, hosting services, customer service and marketing efforts. We may allow selected third parties to use tracking technology on the Sites or Apps, which will enable them to collect data about how you interact with the Sites or Apps over time. This information may be used to, among other things, analyze and track data, determine the popularity of certain content and better understand online activity. Unless described in this Policy, we do not share, sell, rent or trade any of your information with third parties for their promotional purposes.",
-        "Business Transfers. We may share or transfer your information in connection with, or during negotiations of, any merger, sale of company assets, financing, or acquisition of all or a portion of our business to another company.",
-        "Affiliates. We may share your information with our affiliates, in which case we will require those affiliates to honor this privacy policy. Affiliates include our parent company and any subsidiaries, joint venture partners or other companies that we control or that are under common control with us.",
-        "Business Partners. We may share your information with our business partners to offer you certain products, services or promotions.",
-      ],
-    },
-    {
-      title: "4. DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?",
-      paragraphs: [
-        "In Short: We may use cookies and other tracking technologies to collect and store your information.",
-        "We may use cookies and similar tracking technologies (like web beacons and pixels) to access or store information. Specific information about how we use such technologies and how you can refuse certain cookies is set out in our Cookie Policy.",
-      ],
-    },
-    {
-      title: "5. DO WE USE GOOGLE MAPS?",
-      paragraphs: [
-        "In Short: Yes, we use Google Maps for the purpose of providing better service.",
-        "This website, mobile application, or Facebook application uses Google Maps APIs. You may find the [Google Maps APIs Terms of Service](https://maps.google.com/help/terms_maps.html). To better understand Google's Privacy Policy, please refer to [Google's Privacy Policy](https://policies.google.com/privacy).",
-        "By using our Maps API Implementation, you agree to be bound by Google's Terms of Service. You agree to allow us to obtain or cache your location. You may revoke your consent at anytime.",
-      ],
-    },
-    {
-      title: "6. HOW DO WE HANDLE YOUR SOCIAL LOGINS?",
-      paragraphs: [
-        "In Short: If you choose to register or log in to our websites using a social media account, we may have access to certain information about you.",
-        "Our Sites or Apps offer you the ability to register and login using your third party social media account details (like your Facebook or Twitter logins). Where you choose to do this, we will receive certain profile information about you from your social media provider. The profile Information we receive may vary depending on the social media provider concerned, but will often include your name, e-mail address, friends list, profile picture as well as other information you choose to make public.",
-        "We will use the information we receive only for the purposes that are described in this privacy policy or that are otherwise made clear to you on the Sites or Apps. Please note that we do not control, and are not responsible for, other uses of your personal information by your third party social media provider. We recommend that you review their privacy policy to understand how they collect, use and share your personal information, and how you can set your privacy preferences on their sites and apps.",
-      ],
-    },
-    {
-      title: "7. HOW LONG DO WE KEEP YOUR INFORMATION?",
-      paragraphs: [
-        "In Short: We keep your information for as long as necessary to fulfill the purposes outlined in this privacy policy unless otherwise required by law.",
-        "We will only keep your personal information for as long as it is necessary for the purposes set out in this privacy policy, unless a longer retention period is required or permitted by law (such as tax, accounting or other legal requirements). No purpose in this policy will require us keeping your personal information for longer than the period of time in which users have an account with us.",
-        "When we have no ongoing legitimate business need to process your personal information, we will either delete or anonymize it, or, if this is not possible (for example, because your personal information has been stored in backup archives), then we will securely store your personal information and isolate it from any further processing until deletion is possible.",
-      ],
-    },
-    {
-      title: "8. HOW DO WE KEEP YOUR INFORMATION SAFE?",
-      paragraphs: [
-        "In Short: We aim to protect your personal information through a system of organizational and technical security measures.",
-        "We have implemented appropriate technical and organizational security measures designed to protect the security of any personal information we process. However, please also remember that we cannot guarantee that the internet itself is 100% secure. Although we will do our best to protect your personal information, transmission of personal information to and from our Sites or Apps is at your own risk. You should only access the services within a secure environment.",
-      ],
-    },
-    {
-      title: "9. WHAT ARE YOUR PRIVACY RIGHTS?",
-      paragraphs: [
-        "In Short: You may review, change, or terminate your account at any time.",
-        "If you are resident in the European Economic Area and you believe we are unlawfully processing your personal information, you also have the right to complain to your local data protection supervisory authority. You can find their contact details here: http://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm",
+        "We may collect the following categories of information, depending on the services you use.",
       ],
       subsections: [
         {
-          title: "Account Information",
-          paragraphs: [
-            "If you would at any time like to review or change the information in your account or terminate your account, you can:",
-            "Contacting us using the contact information provided.",
-            "Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, some information may be retained in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our Terms of Use and/or comply with legal requirements.",
+          title: "2.1 Personal Information",
+          bullets: [
+            "Full name.",
+            "Email address.",
+            "Mobile number.",
+            "Billing address.",
+            "Shipping address.",
+            "PIN code.",
+            "Date of birth, where voluntarily provided.",
+            "GSTIN and business details, where applicable.",
+            "Account registration details.",
+            "Customer preferences.",
           ],
         },
         {
-          title: "Cookies and similar technologies",
-          paragraphs: [
-            "Most Web browsers are set to accept cookies by default. If you prefer, you can usually choose to set your browser to remove cookies and to reject cookies. If you choose to remove cookies or reject cookies, this could affect certain features or services of our Sites or Apps. To opt-out of interest-based advertising by advertisers on our Sites or Apps visit http://www.aboutads.info/choices/.",
+          title: "2.2 Order & Transaction Information",
+          bullets: [
+            "Order history.",
+            "Products purchased.",
+            "Transaction amount.",
+            "Payment method.",
+            "Payment transaction reference.",
+            "Invoice details.",
+            "Shipping and delivery information.",
+            "Cancellation, return and refund history.",
+            "Coupon usage.",
+            "Reward points and redemption history.",
           ],
         },
         {
-          title: "Opting out of email marketing",
+          title: "2.3 Technical & Device Information",
+          bullets: [
+            "IP address.",
+            "Device type.",
+            "Browser type and version.",
+            "Operating system.",
+            "Application version.",
+            "Device identifiers.",
+            "Website usage information.",
+            "Pages visited.",
+            "Search history within the platform.",
+            "Session and diagnostic information.",
+            "Cookies and similar tracking technologies.",
+          ],
+        },
+        {
+          title: "2.4 Customer Support Information",
+          bullets: [
+            "Customer complaints and queries.",
+            "Warranty registration details.",
+            "Product photographs and videos submitted by customers.",
+            "Product serial numbers.",
+            "Communication records.",
+            "Feedback and product reviews.",
+            "Return and replacement supporting documents.",
+          ],
+        },
+        {
           paragraphs: [
-            "You can unsubscribe from our marketing email list at any time by clicking on the unsubscribe link in the emails that we send or by contacting us using the details provided below. You will then be removed from the marketing email list – however, we will still need to send you service-related emails that are necessary for the administration and use of your account.",
+            "We aim to collect only information reasonably necessary for the relevant purpose.",
           ],
         },
       ],
     },
     {
-      title: "10. CONTROLS FOR DO-NOT-TRACK FEATURES",
+      title: "3. How We Collect Information",
       paragraphs: [
-        'Most web browsers and some mobile operating systems and mobile applications include a Do-Not-Track ("DNT") feature or setting you can activate to signal your privacy preference not to have data about your online browsing activities monitored and collected. No uniform technology standard for recognizing and implementing DNT signals has been finalized. As such, we do not currently respond to DNT browser signals or any other mechanism that automatically communicates your choice not to be tracked online. If a standard for online tracking is adopted that we must follow in the future, we will inform you about that practice in a revised version of this Privacy Policy.',
+        "Information may be collected when you:",
+      ],
+      bullets: [
+        "Create or register an OWEG account.",
+        "Browse our website or mobile application.",
+        "Place an order.",
+        "Make a payment.",
+        "Add products to your cart or wishlist.",
+        "Apply coupon codes.",
+        "Participate in rewards or referral programmes.",
+        "Register a product warranty.",
+        "Submit a complaint or service request.",
+        "Contact our customer support team.",
+        "Subscribe to promotional communications.",
+        "Participate in surveys, campaigns or promotional activities.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Information may also be received from authorized payment providers, logistics partners, sellers and other service providers where necessary to provide our services.",
+          ],
+        },
       ],
     },
     {
-      title: "11. DO CALIFORNIA RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?",
+      title: "4. How We Use Your Information",
       paragraphs: [
-        "In Short: Yes, if you are a resident of California, you are granted specific rights regarding access to your personal information.",
-        'California Civil Code Section 1798.83, also known as the "Shine The Light" law, permits our users who are California residents to request and obtain from us, once a year and free of charge, information about categories of personal information (if any) we disclosed to third parties for direct marketing purposes and the names and addresses of all third parties with which we shared personal information in the immediately preceding calendar year. If you are a California resident and would like to make such a request, please submit your request in writing to us using the contact information provided below.',
-        "If you are under 18 years of age, reside in California, and have a registered account with the Sites or Apps, you have the right to request removal of unwanted data that you publicly post on the Sites or Apps. To request removal of such data, please contact us using the contact information provided below, and include the email address associated with your account and a statement that you reside in California. We will make sure the data is not publicly displayed on the Sites or Apps, but please be aware that the data may not be completely or comprehensively removed from our systems.",
+        "OWEG may use personal information for the following purposes:",
+      ],
+      bullets: [
+        "Creating and managing customer accounts.",
+        "Processing and confirming orders.",
+        "Verifying payments and transactions.",
+        "Generating invoices.",
+        "Arranging shipping and delivery.",
+        "Providing shipment tracking information.",
+        "Processing cancellations, returns, replacements and refunds.",
+        "Providing warranty and after-sales assistance.",
+        "Responding to customer queries and complaints.",
+        "Managing rewards, coupons and promotional benefits.",
+        "Improving website and mobile application functionality.",
+        "Personalizing the shopping experience, where permitted.",
+        "Detecting and preventing fraud.",
+        "Maintaining platform security.",
+        "Complying with legal, taxation and regulatory obligations.",
+        "Sending promotional communications, subject to applicable consent requirements.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Personal information will be processed on a lawful basis and for specified purposes in accordance with applicable laws.",
+          ],
+        },
       ],
     },
     {
-      title: "12. DO WE MAKE UPDATES TO THIS POLICY?",
+      title: "5. Payment Information & Security",
       paragraphs: [
-        "In Short: Yes, we will update this policy as necessary to stay compliant with relevant laws.",
-        'We may update this privacy policy from time to time. The updated version will be indicated by an updated "Revised" date and the updated version will be effective as soon as it is accessible. If we make material changes to this privacy policy, we may notify you either by prominently posting a notice of such changes or by directly sending you a notification. We encourage you to review this privacy policy frequently to be informed of how we are protecting your information.',
+        "OWEG may offer multiple payment methods, including:",
+      ],
+      bullets: [
+        "UPI.",
+        "Credit cards.",
+        "Debit cards.",
+        "Net banking.",
+        "Digital wallets.",
+        "Cash on Delivery.",
+        "EMI and other authorized payment options.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Online payments are processed through authorized third-party payment service providers.",
+            "OWEG does not request customers to disclose their UPI PIN, banking passwords, card PIN or banking OTP to its employees or customer support representatives.",
+            "Payment credentials are handled in accordance with applicable payment security and regulatory requirements.",
+            "OWEG may retain necessary transaction references, payment status and billing information for order processing, reconciliation, refunds and statutory compliance.",
+            "Customers are advised to use secure devices and trusted internet connections while completing online transactions.",
+          ],
+        },
       ],
     },
     {
-      title: "13. HOW CAN YOU CONTACT US ABOUT THIS POLICY?",
+      title: "6. Sharing of Personal Information",
       paragraphs: [
-        "If you have questions or comments about this policy, you may email us at owegonline@oweg.in or by post to:",
-        "Ascent Retechno India Pvt Ltd.",
-        "Office No.4, AV Crystal,",
-        "Near Navneet Hospital, Achole Raod,",
-        "Nallasopara East. 401209",
-        "Palghar, Maharashtra.",
+        "OWEG may share necessary personal information with authorized third parties for legitimate business and service-related purposes.",
+      ],
+      subsections: [
+        {
+          title: "6.1 Logistics & Courier Partners",
+          paragraphs: [
+            "Information may be shared with logistics partners for:",
+          ],
+          bullets: [
+            "Shipment creation.",
+            "Pickup and delivery.",
+            "Delivery verification.",
+            "Shipment tracking.",
+            "Reverse pickup.",
+            "Return to Origin (RTO).",
+            "Delivery-related customer communication.",
+          ],
+        },
+        {
+          paragraphs: [
+            "Such information may include the customer's name, mobile number, delivery address and relevant order details.",
+          ],
+        },
+        {
+          title: "6.2 Payment Service Providers",
+          paragraphs: [
+            "Information may be shared with authorized payment gateways, banks and financial service providers for:",
+          ],
+          bullets: [
+            "Payment processing.",
+            "Transaction verification.",
+            "Refund processing.",
+            "Fraud prevention.",
+            "Payment dispute resolution.",
+          ],
+        },
+        {
+          title: "6.3 Sellers, Vendors & Brand Partners",
+          paragraphs: [
+            "Necessary information may be shared with authorized sellers, vendors, distributors and manufacturers for:",
+          ],
+          bullets: [
+            "Order fulfilment.",
+            "Product dispatch.",
+            "Invoice generation.",
+            "Installation and demonstration.",
+            "Warranty services.",
+            "Returns and replacements.",
+            "After-sales support.",
+          ],
+        },
+        {
+          paragraphs: [
+            "Sellers and vendors are expected to use customer information only for authorized purposes and in accordance with applicable privacy and contractual obligations.",
+          ],
+        },
+        {
+          title: "6.4 Technology & Service Providers",
+          paragraphs: [
+            "Information may be shared with authorized service providers supporting:",
+          ],
+          bullets: [
+            "Website and application hosting.",
+            "Cloud infrastructure.",
+            "Customer relationship management.",
+            "Accounting and invoicing.",
+            "Email, SMS and WhatsApp communications.",
+            "Website analytics.",
+            "Security and fraud prevention.",
+            "Customer support systems.",
+          ],
+        },
+        {
+          title: "6.5 Government & Regulatory Authorities",
+          paragraphs: [
+            "OWEG may disclose personal information where required by:",
+          ],
+          bullets: [
+            "Applicable laws.",
+            "Court orders.",
+            "Government authorities.",
+            "Regulatory authorities.",
+            "Lawful investigations.",
+            "Taxation and statutory compliance requirements.",
+          ],
+        },
+        {
+          paragraphs: [
+            "OWEG does not sell customer personal information to third parties for monetary consideration.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "7. Cookies & Tracking Technologies",
+      paragraphs: ["OWEG may use cookies and similar technologies to improve website functionality and customer experience.", "Types of Cookies"],
+      table: {
+        headers: ["Cookie Type", "Purpose"],
+        rows: [
+          ["Essential Cookies", "Website functionality, login and checkout"],
+          ["Functional Cookies", "Customer preferences and settings"],
+          ["Analytics Cookies", "Website performance and usage analysis"],
+          ["Marketing Cookies", "Relevant advertisements and campaign measurement"],
+          ["Security Cookies", "Fraud prevention and platform security"],
+        ],
+      },
+      subsections: [
+        {
+          paragraphs: [
+            "Customers may manage non-essential cookie preferences through available consent settings or browser controls.",
+            "Disabling certain essential cookies may affect website functionality, including login, cart management and checkout.",
+            "Where required by applicable law, consent will be obtained before using non-essential tracking technologies.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "8. Analytics & Digital Advertising",
+      paragraphs: [
+        "OWEG may use authorized analytics and advertising tools to:",
+      ],
+      bullets: [
+        "Understand website traffic.",
+        "Measure marketing campaign performance.",
+        "Improve product recommendations.",
+        "Analyze customer interactions.",
+        "Improve website and application performance.",
+        "Display relevant promotional content.",
+      ],
+      subsections: [
+        {
+          paragraphs: ["These services may use cookies, device identifiers and browsing information, subject to applicable consent requirements.", "Customers may manage advertising and tracking preferences through available platform, browser or device settings."],
+        },
+      ],
+    },
+    {
+      title: "9. WhatsApp, SMS, Email & Push Notifications",
+      paragraphs: [
+        "OWEG may communicate with customers through:",
+      ],
+      bullets: [
+        "WhatsApp.",
+        "SMS.",
+        "Email.",
+        "Telephone calls.",
+        "Mobile application push notifications.",
+      ],
+      subsections: [
+        {
+          title: "Transactional Communications",
+          paragraphs: [
+            "These communications may include:",
+          ],
+          bullets: [
+            "Account verification and OTPs.",
+            "Order confirmations.",
+            "Payment updates.",
+            "Shipping and tracking information.",
+            "Delivery notifications.",
+            "Cancellation updates.",
+            "Return and refund updates.",
+            "Warranty registration confirmations.",
+            "Complaint and service request updates.",
+          ],
+        },
+        {
+          title: "Promotional Communications",
+          paragraphs: [
+            "Promotional communications may include:",
+          ],
+          bullets: [
+            "Exclusive offers and discounts.",
+            "Coupon codes.",
+            "New product launches.",
+            "Festival and seasonal campaigns.",
+            "Rewards and loyalty benefits.",
+            "Cart reminders.",
+            "Product recommendations.",
+          ],
+        },
+        {
+          paragraphs: [
+            "Promotional communications will be sent in accordance with applicable consent and communication requirements.",
+            "Customers may unsubscribe or withdraw their consent for promotional communications through available opt-out mechanisms or by contacting customer support.",
+            "Essential transactional and service-related communications may continue where necessary.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "10. Rewards, Loyalty & Referral Programme",
+      paragraphs: [
+        "Information related to participation in OWEG Rewards may be processed for:",
+      ],
+      bullets: [
+        "Reward points calculation.",
+        "Reward balance management.",
+        "Reward redemption.",
+        "Referral verification.",
+        "Promotional bonus allocation.",
+        "Reward expiry notifications.",
+        "Fraud prevention.",
+        "Customer loyalty benefits.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Reward-related information will be handled in accordance with this Privacy Policy and the OWEG Rewards & Loyalty Policy.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "11. Location Information",
+      paragraphs: [
+        "OWEG may use location-related information for:",
+      ],
+      bullets: [
+        "PIN code serviceability verification.",
+        "Shipping charge calculation.",
+        "Estimated delivery timelines.",
+        "Location-based product availability.",
+        "Address selection and delivery assistance.",
+      ],
+      subsections: [
+        {
+          paragraphs: ["Precise device location will be accessed only where the relevant feature requires it and appropriate device permission has been granted.", "Customers may manage location permissions through their device settings."],
+        },
+      ],
+    },
+    {
+      title: "12. Mobile Application Permissions",
+      paragraphs: [
+        "The OWEG mobile application may request certain permissions depending on the features being used.",
+      ],
+      table: {
+        headers: ["Permission", "Purpose"],
+        rows: [
+          ["Camera", "Uploading product or complaint photographs"],
+          ["Photos & Media", "Uploading supporting images and documents"],
+          ["Location", "Delivery address and serviceability assistance"],
+          ["Notifications", "Order updates and promotional notifications"],
+        ],
+      },
+      subsections: [
+        {
+          paragraphs: ["Permissions will be requested only where relevant to the application's functionality.", "Customers may enable or disable permissions through their mobile device settings."],
+        },
+      ],
+    },
+    {
+      title: "13. Data Retention",
+      paragraphs: ["OWEG retains personal information only for as long as reasonably necessary to fulfil the purposes for which it was collected or as required by applicable law.", "Information may be retained for:"],
+      bullets: [
+        "Order and transaction records.",
+        "Accounting and taxation compliance.",
+        "Warranty and after-sales services.",
+        "Refund and payment disputes.",
+        "Fraud prevention.",
+        "Legal obligations.",
+        "Customer complaint resolution.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "When personal information is no longer required, it will be securely deleted, anonymized or otherwise handled in accordance with applicable legal requirements.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "14. Data Security",
+      paragraphs: [
+        "OWEG is committed to implementing reasonable technical and organizational safeguards to protect personal information against:",
+      ],
+      bullets: [
+        "Unauthorized access.",
+        "Unauthorized disclosure.",
+        "Accidental loss.",
+        "Data misuse.",
+        "Unauthorized modification.",
+        "Security breaches.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Security measures may include:",
+          ],
+          bullets: [
+            "Secure communication protocols.",
+            "Access controls.",
+            "Authentication mechanisms.",
+            "Secure payment integrations.",
+            "Restricted employee access.",
+            "Security monitoring.",
+            "Data backup and recovery measures.",
+          ],
+        },
+        {
+          paragraphs: ["Although reasonable security measures are implemented, no electronic storage or internet transmission system can be guaranteed to be completely secure.", "Customers are responsible for maintaining the confidentiality of their account credentials."],
+        },
+      ],
+    },
+    {
+      title: "15. Customer Privacy Rights",
+      paragraphs: [
+        "Subject to applicable laws, customers may have the right to:",
+      ],
+      bullets: [
+        "Access information about their personal data and its processing.",
+        "Request correction of inaccurate personal information.",
+        "Request completion or updating of personal information.",
+        "Request erasure of personal information.",
+        "Withdraw consent where processing is based on consent.",
+        "Opt out of promotional communications.",
+        "Raise privacy-related complaints.",
+        "Nominate another individual to exercise applicable rights in the event of death or incapacity.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Customers may exercise their applicable rights by contacting OWEG through the designated privacy or grievance redressal channels.",
+            "OWEG may request reasonable identity verification before processing privacy-related requests.",
+            "Withdrawal of consent will not affect the lawfulness of processing carried out before such withdrawal.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "16. Account Deletion",
+      paragraphs: ["Customers may request deletion of their OWEG account through the available account settings or by contacting customer support.", "Upon receiving a verified account deletion request:"],
+      bullets: [
+        "The customer's account will be processed for closure.",
+        "Personal information that is no longer required will be deleted or anonymized.",
+        "Information required for taxation, legal compliance, transaction records, pending disputes or other lawful purposes may be retained for the applicable period.",
+        "Pending orders, refunds, warranty claims and complaints will be handled appropriately.",
+        "Customers will be informed about the treatment of unused rewards and promotional benefits in accordance with the applicable policies.",
+      ],
+      subsections: [
+        {
+          paragraphs: [
+            "Account deletion does not automatically remove records that OWEG is legally required to retain.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "17. Children's Privacy",
+      paragraphs: [
+        "OWEG is intended primarily for individuals aged 18 years and above.",
+        "Where personal information relating to a child is processed, OWEG will obtain verifiable parental or lawful guardian consent where required under applicable law.",
+        "OWEG will not knowingly engage in prohibited tracking, behavioural monitoring or targeted advertising directed at children.",
+        "Parents or legal guardians may contact OWEG regarding the personal information of a child.",
+      ],
+    },
+    {
+      title: "18. Third-Party Websites & Services",
+      paragraphs: [
+        "The OWEG platform may contain links to third-party websites, payment services, brand websites, courier tracking portals and other external services.",
+        "These third parties may operate under their own privacy policies and terms.",
+        "Customers are encouraged to review the privacy policies of external services before providing personal information.",
+        "OWEG remains responsible for its own processing activities and applicable obligations concerning authorized service providers.",
+      ],
+    },
+    {
+      title: "19. International Data Processing",
+      paragraphs: ["Certain technology or cloud service providers may process or store information outside India, depending on the infrastructure used.", "Where personal information is transferred outside India, such transfers will be handled in accordance with applicable data protection laws and government restrictions."],
+    },
+    {
+      title: "20. Personal Data Breach",
+      paragraphs: [
+        "In the event of a personal data breach, OWEG will take appropriate steps to:",
+      ],
+      bullets: [
+        "Identify and contain the incident.",
+        "Investigate the nature and impact of the breach.",
+        "Implement corrective measures.",
+        "Protect affected information.",
+        "Notify affected individuals and relevant authorities where required by applicable law.",
+      ],
+    },
+    {
+      title: "21. Business Transfers",
+      paragraphs: ["In the event of a merger, acquisition, restructuring, transfer of business or similar corporate transaction, personal information may be transferred to the relevant successor entity where lawfully permitted.", "Appropriate safeguards and notifications will be provided in accordance with applicable legal requirements."],
+    },
+    {
+      title: "22. Grievance Redressal & Privacy Complaints",
+      paragraphs: [
+        "Customers may contact the designated Grievance Officer for concerns relating to:",
+      ],
+      bullets: [
+        "Personal information.",
+        "Privacy and data protection.",
+        "Unauthorized communications.",
+        "Account deletion.",
+        "Correction or erasure requests.",
+        "Withdrawal of consent.",
+        "Suspected misuse of personal information.",
+        "Other privacy-related complaints.",
+      ],
+      subsections: [
+        {
+          title: "Grievance Officer Details",
+          paragraphs: [
+            "Name: [Grievance Officer Name]",
+            "Designation: [Designation]",
+            "Email: [Grievance Officer Email]",
+            "Contact Number: [Contact Number]",
+            "Office Address: [Registered Office Address]",
+            "Consumer complaints covered by applicable e-commerce regulations will be acknowledged within 48 hours and addressed within one month from the date of receipt.",
+            "Data protection grievances will be handled within the timelines prescribed by applicable data protection laws.",
+            "Customers may approach the appropriate statutory authority where available under applicable law.",
+          ],
+        },
+      ],
+    },
+    {
+      title: "23. Applicable Laws",
+      paragraphs: [
+        "This Privacy Policy shall be governed by the applicable laws of India, including, to the extent applicable and in force:",
+      ],
+      bullets: [
+        "Digital Personal Data Protection Act, 2023.",
+        "Applicable rules and regulations issued under the Act.",
+        "Information Technology Act, 2000.",
+        "Applicable information technology and data protection rules.",
+        "Consumer Protection Act, 2019.",
+        "Consumer Protection (E-Commerce) Rules, 2020.",
+        "Other applicable statutory and regulatory requirements.",
+      ],
+    },
+    {
+      title: "24. Changes to Privacy Policy",
+      paragraphs: [
+        "OWEG reserves the right to update this Privacy Policy to reflect changes in:",
+      ],
+      bullets: [
+        "Business operations.",
+        "Technology and platform functionality.",
+        "Data processing practices.",
+        "Security requirements.",
+        "Applicable laws and regulations.",
+      ],
+      subsections: [
+        {
+          paragraphs: ["The revised Privacy Policy will be published on the website with an updated effective date.", "Material changes will be communicated where required, and fresh consent will be obtained where legally necessary."],
+        },
+      ],
+    },
+    {
+      title: "25. Contact Us",
+      paragraphs: [
+        "For questions, concerns or requests regarding this Privacy Policy or the handling of personal information, please contact:",
+      ],
+      subsections: [
+        {
+          title: "OWEG",
+          paragraphs: [
+            "Owned and Operated by:",
+            "Ascent Retechno India Private Limited",
+            "Registered Office: AV PRIDE, B-12, GROUND FLOOR, OPP. RAHUL INTERNATIONAL SCHOOL, NILEMORE 4th Road, NALASOPARA WEST, VASAI-VIRAR, PALGHAR, MAHARASHTRA, PINCODE - 401203, INDIA.",
+            "Website: https://www.oweg.in",
+            "Customer Support Email: owegonline@oweg.in",
+            "Privacy & Grievance Email: owegonline@oweg.in",
+            "Customer Care Number: +91 8797787877",
+            "Working Hours: 11:00 am to 6:00 pm Monday to Saturday.",
+            "Your Privacy. Your Trust. Our Commitment.",
+          ],
+        },
       ],
     },
   ],
+  footer: "Thank you for choosing OWEG.",
 };

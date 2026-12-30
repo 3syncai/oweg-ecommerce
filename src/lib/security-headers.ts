@@ -58,6 +58,13 @@ const RAZORPAY_ORIGINS = [
   "https://lumberjack.razorpay.com",
 ];
 
+const GOOGLE_ANALYTICS_ORIGINS = [
+  "https://www.google-analytics.com",
+  "https://region1.google-analytics.com",
+];
+
+const META_PIXEL_ORIGINS = ["https://connect.facebook.net", "https://www.facebook.com"];
+
 function parseOrigin(url: string | undefined): string | null {
   if (!url?.trim()) return null;
   try {
@@ -93,6 +100,8 @@ export function buildContentSecurityPolicy(): string {
     "data:",
     "blob:",
     ...imageHosts.map((host) => `https://${host}`),
+    ...GOOGLE_ANALYTICS_ORIGINS,
+    ...META_PIXEL_ORIGINS,
   ];
 
   // Service workers fetch() image URLs; that requires connect-src, not only img-src.
@@ -103,6 +112,8 @@ export function buildContentSecurityPolicy(): string {
     "'unsafe-inline'",
     "https://checkout.razorpay.com",
     "https://cdn.razorpay.com",
+    "https://www.googletagmanager.com",
+    "https://connect.facebook.net",
   ];
   if (!isProduction) {
     scriptSrc.push("'unsafe-eval'");
@@ -113,7 +124,7 @@ export function buildContentSecurityPolicy(): string {
     `script-src ${scriptSrc.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src ${imageSources.join(" ")}`,
-    `connect-src 'self' ${[...medusaOrigins, ...RAZORPAY_ORIGINS, ...imageConnectOrigins].join(" ")}`,
+    `connect-src 'self' ${[...medusaOrigins, ...RAZORPAY_ORIGINS, ...GOOGLE_ANALYTICS_ORIGINS, ...META_PIXEL_ORIGINS, ...imageConnectOrigins].join(" ")}`,
     "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
     "font-src 'self' data:",
     "object-src 'none'",

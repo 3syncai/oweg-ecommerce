@@ -1,3 +1,5 @@
+export const DISCOVERY_PAGE_SIZE = 24
+
 /** Hold only the unfinished row while more catalogue pages are available. */
 export function discoveryRows(total: number, columns: number, hasMore: boolean) {
   const width = Math.max(1, Math.floor(columns));

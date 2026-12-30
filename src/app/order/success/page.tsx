@@ -8,6 +8,8 @@ import Link from "next/link";
 import { useCartSummary } from "@/contexts/CartProvider";
 import { checkoutConfirmationState, confirmationPollDelay } from "@/lib/checkout-confirmation";
 import { fetchCheckoutOrder, type CheckoutOrderFetchResult } from "@/lib/checkout-order-request";
+import { sendGa4Event } from "@/components/analytics/GoogleAnalytics";
+import { trackPurchase } from "@/components/analytics/MetaPixel";
 import { submitRazorpayConfirmation } from "@/lib/razorpay-confirm-client";
 
 type OrderSummary = {
@@ -17,7 +19,8 @@ type OrderSummary = {
   payment_status?: string;
   is_draft_order?: boolean;
   total?: number;
-  display_totals?: { grandTotal?: number; itemsSubtotal?: number; shipping?: number; coinDiscount?: number; oweg10Discount?: number; promoDiscount?: number };
+  display_totals?: { grandTotal?: number; itemsSubtotal?: number; shipping?: number; tax?: number; coinDiscount?: number; oweg10Discount?: number; promoDiscount?: number };
+  tax_total?: number;
   currency_code?: string;
   items?: Array<{
     id: string;
@@ -27,6 +30,8 @@ type OrderSummary = {
     total: number;
     thumbnail?: string;
     variant_title?: string;
+    variant_id?: string;
+    variant_sku?: string;
   }>;
   shipping_address?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
@@ -589,6 +594,56 @@ function OrderSuccessPageInner() {
   ]);
 
   const totalRupees = resolveOrderTotalRupees(order);
+  useEffect(() => {
+    if (order?.id === orderId && !authRequired) trackPurchase(order, totalRupees);
+  }, [order, orderId, authRequired, totalRupees]);
+
+  useEffect(() => {
+    if (!isOrderComplete || !order?.id || !order.items?.length) return;
+    const eventKey = `oweg-ga4-purchase:${order.id}`;
+    try {
+      if (sessionStorage.getItem(eventKey)) return;
+    } catch {
+      // GA4 also de-duplicates purchase events by transaction_id.
+    }
+    const rawItems = order.items
+      .filter(item => typeof item.title === "string" && item.title.trim())
+      .map(item => {
+        const quantity = Math.max(1, Number(item.quantity) || 1);
+        const lineTotal = Number(item.total);
+        const unitPrice = Number(item.unit_price);
+        return {
+          item_id: item.variant_id || item.id,
+          item_name: item.title.trim(),
+          ...(item.variant_title ? { item_variant: item.variant_title } : {}),
+          price: Number.isFinite(unitPrice) ? unitPrice : Number.isFinite(lineTotal) ? lineTotal / quantity : 0,
+          quantity,
+        };
+      });
+    if (!rawItems.length) return;
+    const grossTotal = Number(order.display_totals?.grandTotal ?? order.total);
+    const shipping = Number(order.display_totals?.shipping || 0);
+    const tax = Number(order.tax_total || order.display_totals?.tax || 0);
+    const grossItemsValue = rawItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const fallbackItemsValue = rawItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const value = Math.round((Number.isFinite(grossTotal) ? Math.max(0, grossTotal - shipping - tax) : fallbackItemsValue) * 100) / 100;
+    const discountFactor = grossItemsValue > 0 ? value / grossItemsValue : 1;
+    const items = rawItems.map(item => ({ ...item, price: Math.round(item.price * discountFactor * 100) / 100 }));
+    const currency = (order.currency_code || "INR").toUpperCase();
+    try {
+      sessionStorage.setItem(eventKey, "sent");
+    } catch {
+      // transaction_id still protects against duplicate purchase reporting.
+    }
+    sendGa4Event("purchase", {
+      transaction_id: order.id,
+      value,
+      currency,
+      shipping,
+      tax,
+      items,
+    });
+  }, [isOrderComplete, order]);
   // Do not invent wallet rewards from the order total; the ledger owns eligibility.
   const coinsEarned = null;
 

@@ -1,6 +1,7 @@
 import { PoolClient } from "pg";
 import { heldCoins } from "@/lib/payment-reliability";
 import { getStorefrontPool } from "@/lib/storefront-db";
+import { PURCHASE_COIN_RATE } from "@/lib/wallet-policy";
 
 export type LedgerType = "EARN" | "SPEND" | "REVERSE";
 
@@ -138,26 +139,31 @@ export async function ensureWalletLedgerIndexes() {
 export async function earnCoins(options: {
   customerId: string;
   orderId: string;
-  amountMinor: number;
+  amountMinor?: number;
   expiresAt?: string;
   metadata?: Record<string, unknown>;
 }) {
-  let amountMinor = Math.round(options.amountMinor);
-  if (!options.customerId || !options.orderId || amountMinor <= 0) {
+  if (!options.customerId || !options.orderId || (options.amountMinor !== undefined && !(Math.round(options.amountMinor) > 0))) {
     throw new Error("Invalid earn request");
   }
 
   return withTransaction(async (client) => {
     const order=(await client.query('SELECT status,metadata FROM "order" WHERE id=$1 FOR UPDATE',[options.orderId])).rows[0];
-    if(order?.status==='canceled'||order?.status==='cancelled'||order?.metadata?.checkout_tombstone) return {applied:false,actual_balance:0};
-    const originalAward=amountMinor;
+    if(order?.status==='canceled'||order?.status==='cancelled'||order?.metadata?.checkout_tombstone) return {applied:false,actual_balance:0,amountMinor:0};
+    // Use the paid product snapshot, or the current line items for older orders.
+    // The same basis drives return adjustments and excludes shipping.
     const returned=(await client.query(`SELECT
       (SELECT COALESCE(SUM((a->>'basis_minor')::numeric),0) FROM return_financial_settlement s CROSS JOIN LATERAL jsonb_array_elements(s.allocations) a WHERE s.order_id=$1) AS returned,
       COALESCE((SELECT SUM(basis_minor) FROM payment_order_item_snapshot WHERE order_id=$1),
-      (SELECT SUM(round(l.unit_price::numeric*100)*oi.quantity) FROM order_item oi JOIN order_line_item l ON l.id=oi.item_id WHERE oi.order_id=$1 AND oi.deleted_at IS NULL AND l.deleted_at IS NULL)) AS basis`,[options.orderId])).rows[0];
+      (SELECT SUM(round(l.unit_price::numeric*100)*oi.quantity)
+       FROM order_item oi JOIN order_line_item l ON l.id=oi.item_id
+       WHERE oi.order_id=$1 AND oi.deleted_at IS NULL AND l.deleted_at IS NULL
+         AND oi.version=(SELECT version FROM "order" WHERE id=$1))) AS basis`,[options.orderId])).rows[0];
+    let amountMinor = Math.round(options.amountMinor ?? Number(returned?.basis) * PURCHASE_COIN_RATE);
+    const originalAward = amountMinor;
     if(Number(returned?.basis)>0) amountMinor=originalAward-Number(BigInt(originalAward)*BigInt(returned.returned)/BigInt(returned.basis));
     const account = await ensureAccount(client, options.customerId);
-    if(!amountMinor)return {applied:false,actual_balance:account.actual_balance};
+    if(amountMinor <= 0)return {applied:false,actual_balance:account.actual_balance,amountMinor:0};
     const metadata = {
       ...(options.metadata || {}),
       expires_at: options.expiresAt || null,
@@ -178,6 +184,7 @@ export async function earnCoins(options: {
       return {
         applied: false,
         actual_balance: account.actual_balance,
+        amountMinor: 0,
       };
     }
 
@@ -192,6 +199,7 @@ export async function earnCoins(options: {
     return {
       applied: true,
       actual_balance: nextBalance,
+      amountMinor,
     };
   });
 }

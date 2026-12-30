@@ -8,7 +8,7 @@ const { JSDOM } = require('jsdom')
 const React = require('react')
 const { act } = React
 
-test('discovery loads at the scroll sentinel, stops on errors/end, and removes the count/button', async () => {
+test('discovery reveals cached rows on demand and warms only the next batch', async () => {
   const dom = new JSDOM('<!doctype html><html><body></body></html>')
   const previousWindow = global.window, previousDocument = global.document
   global.window = dom.window
@@ -23,11 +23,13 @@ test('discovery loads at the scroll sentinel, stops on errors/end, and removes t
   }
   dom.window.IntersectionObserver = Observer
   const query = {
-    data: { pages: [{ products: [
-      { id: 'one', inventory_quantity: 1 }, { id: 'two', inventory_quantity: 1 },
-    ], nextOffset: 24 }] },
+    data: { pages: [{ products: Array.from({ length: 60 }, (_, id) => ({ id, inventory_quantity: 1 })), nextOffset: 60 }] },
     hasNextPage: true, isFetching: false, isError: false, isPending: false,
-    fetchNextPage: async options => calls.push(options),
+    fetchNextPage: async options => {
+      calls.push(options)
+      query.isError = false
+      query.isFetching = true
+    },
   }
   const context = { exports: {}, window: dom.window, getComputedStyle: () => ({ gridTemplateColumns: "1fr 1fr" }), IntersectionObserver: Observer, require: name => {
     if (name === '@/lib/home-discovery-rows') {
@@ -41,9 +43,9 @@ test('discovery loads at the scroll sentinel, stops on errors/end, and removes t
     if (name === 'react') return React
     if (name === 'react/jsx-runtime') return require('react/jsx-runtime')
     if (name === '@tanstack/react-query') return { useInfiniteQuery: () => query }
-    if (name === 'lucide-react') return { Loader2: () => null }
-    if (name === '@/components/modules/ProductCard') return { ProductCard: () => null }
-    if (name === './HomePage.module.css') return { default: {}, __esModule: true }
+    if (name === 'lucide-react') return { Loader2: () => null, ChevronDown: () => null }
+    if (name === '@/components/modules/ProductCard') return { ProductCard: ({ id, warmImage }) => React.createElement('article', { 'data-warm': warmImage }, id) }
+    if (name === './HomePage.module.css') return { default: { discoveryPeek: 'peek', discoveryBuffer: 'buffer' }, __esModule: true }
     throw new Error(`Unexpected import: ${name}`)
   } }
   const file = path.join(__dirname, '../src/app/home/HomeDiscovery.tsx')
@@ -59,22 +61,42 @@ test('discovery loads at the scroll sentinel, stops on errors/end, and removes t
     await act(async () => render())
     assert.equal(calls.length, 0)
     await act(async () => observers[0].emit(true))
-    const sentinel = observers.at(-1)
-    await act(async () => sentinel.emit(false))
+    const visible = () => host.querySelectorAll('div:not([inert]) > article').length
+    const click = () => act(async () => host.querySelector('button').click())
+    assert.equal(visible(), 20)
+    assert.equal(host.querySelectorAll('.peek[inert]').length, 2)
+    assert.equal(host.querySelectorAll('.buffer[inert]').length, 18)
+    assert.equal(host.querySelectorAll('[data-warm="true"]').length, 20)
+    assert.equal(host.querySelectorAll('article').length, 40)
+    assert.equal(host.querySelector('button').textContent, 'Load more')
     assert.equal(calls.length, 0)
-    await act(async () => sentinel.emit(true))
+    await click()
+    assert.equal(visible(), 40)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].cancelRefetch, false)
-    assert.equal(host.textContent.includes('more finds to explore'), false)
-    assert.equal(host.textContent.includes('Load more products'), false)
     query.isFetching = true
     await act(async () => render())
-    assert.equal(sentinel.closed, true)
+    await click()
+    assert.equal(visible(), 60)
+    assert.equal(calls.length, 1)
+    await click()
+    assert.equal(visible(), 60)
+    assert.equal(calls.length, 1)
+    assert.equal(host.querySelector('button').disabled, true)
     query.isFetching = false; query.isError = true
     await act(async () => render())
     assert.equal(host.textContent.includes('Try again'), true)
-    query.isError = false; query.hasNextPage = false
+    await click()
+    assert.equal(calls.length, 2)
+    query.data = { pages: [...query.data.pages, { products: [
+      { id: 59, inventory_quantity: 1 }, { id: 60, inventory_quantity: 0 },
+      { id: 61, inventory_quantity: 1 }, { id: 62, inventory_quantity: 1 },
+    ], nextOffset: null }] }
+    query.isFetching = false; query.hasNextPage = false
     await act(async () => render())
+    assert.equal(visible(), 62)
+    assert.equal(host.querySelector('button'), null)
+    assert.equal(host.querySelectorAll('[inert]').length, 0)
     assert.equal(observers.every(observer => observer.closed), true)
   } finally {
     await act(async () => root.unmount())

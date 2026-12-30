@@ -4,7 +4,9 @@ import {
   fetchCategories,
   fetchProductSitemapEntries,
 } from "@/lib/medusa";
+import { productDetailPath } from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site-url";
+import { api as medusaApi } from "@/lib/medusa-client";
 
 export const revalidate = 3600;
 
@@ -16,6 +18,7 @@ const STATIC_ROUTES: Array<{
   { path: "/", changeFrequency: "daily", priority: 1 },
   { path: "/search", changeFrequency: "daily", priority: 0.9 },
   { path: "/brands", changeFrequency: "weekly", priority: 0.8 },
+  { path: "/blog", changeFrequency: "daily", priority: 0.7 },
   { path: "/specials", changeFrequency: "daily", priority: 0.8 },
   { path: "/about", changeFrequency: "monthly", priority: 0.5 },
   { path: "/contact", changeFrequency: "monthly", priority: 0.5 },
@@ -58,7 +61,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     for (const product of products) {
       entries.push({
-        url: absoluteUrl(`/products/${product.handle}`),
+        url: absoluteUrl(productDetailPath(product.handle)),
         lastModified: product.updatedAt ?? now,
         changeFrequency: "weekly",
         priority: 0.6,
@@ -66,6 +69,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch (error) {
     console.error("sitemap generation partial failure", error);
+  }
+
+  try {
+    // Sitemap is revalidated hourly; use a revalidating fetch here instead of
+    // medusaApi's default no-store so Next can generate /sitemap.xml at build.
+    const response = await medusaApi("/store/blogs", {
+      cache: "force-cache",
+      next: { revalidate },
+    });
+    if (response.ok) {
+      const data = await response.json() as { posts?: Array<{ slug: string; published_at?: string | null; updated_at?: string | null }> };
+      for (const post of data.posts || []) {
+        entries.push({ url: absoluteUrl(`/blog/${encodeURIComponent(post.slug)}`), lastModified: post.updated_at || post.published_at || now, changeFrequency: "monthly", priority: 0.5 });
+      }
+    }
+  } catch (error) {
+    console.error("blog sitemap generation partial failure", error);
   }
 
   return entries;

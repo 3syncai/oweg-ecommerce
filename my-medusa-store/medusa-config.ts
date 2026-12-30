@@ -217,6 +217,9 @@ export default defineConfig({
     {
       resolve: "./src/modules/vendor-report",
     },
+    {
+      resolve: "./src/modules/blog",
+    },
     // {
     //   resolve: "@medusajs/medusa/notification",
     //   options: {

@@ -72,6 +72,7 @@ function discovery(rows, beforeFetch = async () => {}, now = Date.now) {
   const calls = []
   const shared = new Map()
   const api = load('src/lib/home-discovery.ts', {
+    './home-discovery-rows': rowLayout,
     'next/cache': { unstable_cache: fn => async offset => {
       if (shared.has(offset)) return shared.get(offset)
       const value = await fn(offset)
@@ -96,6 +97,14 @@ test('bounded pages advance by consumed records without skipping products', asyn
   assert.equal(first.nextOffset, 24)
   assert.equal(third.nextOffset, null)
   assert.equal(new Set([...first.products, ...second.products, ...third.products].map(card => card.id)).size, 65)
+})
+
+test('a short final request stops at the buffer boundary and preserves the next cursor', async () => {
+  const api = discovery(Array.from({ length: 65 }, (_, id) => product(id)))
+  const page = await api.getHomeDiscoveryPage(48, 12)
+  assert.equal(page.page.products.length, 12)
+  assert.equal(page.page.nextOffset, 60)
+  assert.equal((await api.getHomeDiscoveryPage(60)).page.products.length, 5)
 })
 test('sold-out batches do not cause an unbounded catalog scan', async () => {
   const api = discovery(Array.from({ length: 200 }, (_, id) => product(id, 0)))

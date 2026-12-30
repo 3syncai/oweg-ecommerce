@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Tag, X } from "lucide-react";
 import { CategoryLink } from "@/components/modules/CategoryNavigation";
 import type { MedusaCategory } from "@/services/medusa";
 import { parseCategoryPrice, type CategoryFilters } from "@/lib/category-filters";
+import { getChildCategoryHref } from "@/lib/sitemap-paths";
 import styles from "./FilterSidebar.module.css";
 
 const priceRanges = [
@@ -18,14 +19,13 @@ const priceRanges = [
 type FilterProps = {
   categoryHandle: string;
   subcategories: MedusaCategory[];
-  selectedSubcategory?: string;
   filters: CategoryFilters;
   onFilterChange: (next: Partial<CategoryFilters>) => void;
   brandOptions: string[];
   dealCount: number;
 };
 
-function FilterOptions({ categoryHandle, subcategories, selectedSubcategory, filters, onFilterChange, brandOptions, dealCount, onApply, onClose, headingId }: FilterProps & {
+function FilterOptions({ categoryHandle, subcategories, filters, onFilterChange, brandOptions, dealCount, onApply, onClose, headingId }: FilterProps & {
   onApply?: (next: CategoryFilters) => void;
   onClose?: () => void;
   headingId?: string;
@@ -142,9 +142,8 @@ function FilterOptions({ categoryHandle, subcategories, selectedSubcategory, fil
               value={subcategorySearch} onChange={event => setSubcategorySearch(event.target.value)} />}
             {matchingSubcategories.length ? <ul className={styles.choices}>
               {matchingSubcategories.map(category => {
-                const handle = category.handle || category.id;
-                return <li key={category.id}><CategoryLink href={`/c/${categoryHandle}/${encodeURIComponent(handle)}`}
-                  prefetch={false} aria-current={selectedSubcategory === handle ? "page" : undefined} onClick={onClose}>
+                const href = getChildCategoryHref(categoryHandle, category);
+                return <li key={category.id}><CategoryLink href={href} prefetch={false} onClick={onClose}>
                   {category.title || category.name || "Category"} <ChevronRight size={15} aria-hidden="true" />
                 </CategoryLink></li>;
               })}

@@ -5,7 +5,7 @@ async function test(name,fn){await fn();results.push({name,result:'PASS'});conso
 async function main(){
  h=await createHarness();const {pool,load}=h;
  const r=load('my-medusa-store/src/lib/payment-reliability.ts');
- await pool.query(`CREATE TABLE "order"(id text PRIMARY KEY,customer_id text,status text DEFAULT 'pending',metadata jsonb DEFAULT '{}',deleted_at timestamptz,updated_at timestamptz DEFAULT now());
+ await pool.query(`CREATE TABLE "order"(id text PRIMARY KEY,customer_id text,version int DEFAULT 1,status text DEFAULT 'pending',metadata jsonb DEFAULT '{}',deleted_at timestamptz,updated_at timestamptz DEFAULT now());
  CREATE TABLE wallet_account(customer_id text PRIMARY KEY,actual_balance bigint NOT NULL,updated_at timestamptz DEFAULT now());
  CREATE TABLE wallet_ledger(id bigserial PRIMARY KEY,customer_id text,order_id text,type text,amount bigint,reference_id text,idempotency_key text UNIQUE,metadata jsonb DEFAULT '{}',created_at timestamptz DEFAULT now());
  CREATE TABLE order_summary(order_id text,version int DEFAULT 1,totals jsonb);
@@ -120,11 +120,11 @@ async function main(){
    await wallet.earnCoins({customerId:'late_reward_customer',orderId:'late_reward',amountMinor:200});assert.equal(await balance('late_reward_customer'),100);
    await returns.recordManualReturnRefund(pool,{returnId:'lr_b',actorId:'admin',payoutReference:'LR-REF-B',cashMinor:10000});assert.equal(await balance('late_reward_customer'),0);
  });
- await pool.query(`ALTER TABLE order_line_item ADD product_id text;ALTER TABLE order_line_item ADD variant_id text;
+ await pool.query(`ALTER TABLE order_line_item ADD product_id text, ADD variant_id text, ADD product_title text;
  CREATE TABLE product(id text PRIMARY KEY,metadata jsonb);CREATE TABLE product_variant(id text PRIMARY KEY,product_id text);
- CREATE TABLE customer_referrer_coins_log(id text PRIMARY KEY,affiliate_customer_id text,referred_customer_id text,refer_code text,product_id text,order_id text,coins numeric,status text,unlocked_at timestamptz);
+ CREATE TABLE customer_referrer_coins_log(id text PRIMARY KEY DEFAULT gen_random_uuid()::text,affiliate_customer_id text,referred_customer_id text,refer_code text,product_id text,order_id text,coins numeric,status text,reason text,unlocked_at timestamptz);
  CREATE TABLE customer_referrer(customer_id text PRIMARY KEY,pending_coins numeric DEFAULT 0,earned_coins numeric DEFAULT 0,updated_at timestamptz DEFAULT now());
- CREATE TABLE customer_referrer_referrals(refer_code text,referred_customer_id text,coins_earned numeric DEFAULT 0);
+ CREATE TABLE customer_referrer_referrals(refer_code text,referred_customer_id text,coins_earned numeric DEFAULT 0,total_orders int,total_order_value numeric,first_order_at timestamptz);
  CREATE TABLE vendor_earnings_log(id text PRIMARY KEY,vendor_id text,order_id text,gross_amount numeric DEFAULT 0,taxable_amount numeric DEFAULT 0,gst_amount numeric DEFAULT 0,commission_amount numeric DEFAULT 0,tcs_amount numeric DEFAULT 0,tds_amount numeric DEFAULT 0,logistic_fee numeric DEFAULT 0,return_fee numeric DEFAULT 0,net_amount numeric,status text,credited_at timestamptz,unlock_at timestamptz,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),UNIQUE(vendor_id,order_id));`);
  const earnings=load('my-medusa-store/src/lib/return-earnings-settlement.ts');
  await order('vendor_partial','vendor_customer');
@@ -154,7 +154,7 @@ async function main(){
    assert.equal(Number((await pool.query("SELECT SUM(net_amount) AS n FROM vendor_earnings_log WHERE vendor_id='vendor_a'")).rows[0].n),0);
    assert.equal(Number((await pool.query("SELECT SUM(net_amount) AS n FROM vendor_earnings_log WHERE vendor_id='vendor_b'")).rows[0].n),90);
  });
- await pool.query(`ALTER TABLE "order" ADD version int DEFAULT 1, ADD is_draft_order boolean DEFAULT false;ALTER TABLE order_item ADD fulfilled_quantity numeric DEFAULT 0;
+ await pool.query(`ALTER TABLE "order" ADD is_draft_order boolean DEFAULT false;ALTER TABLE order_item ADD fulfilled_quantity numeric DEFAULT 0;
  ALTER TABLE product_variant ADD manage_inventory boolean DEFAULT true;ALTER TABLE product_variant ADD allow_backorder boolean DEFAULT false;
  CREATE TABLE stock_location(id text PRIMARY KEY,name text,deleted_at timestamptz);INSERT INTO stock_location VALUES('loc','Default Warehouse',NULL);
  CREATE TABLE product_variant_inventory_item(variant_id text,inventory_item_id text,required_quantity numeric DEFAULT 1,deleted_at timestamptz);
@@ -249,6 +249,9 @@ async function main(){
      INSERT INTO order_line_item(id,unit_price,product_id) VALUES('frozen_item',100,'product_a');
      INSERT INTO order_item(id,item_id,order_id,quantity) VALUES('frozen_oi','frozen_item','frozen_order',2);`);
    await r.transaction(pool,c=>r.freezePaidOrderItems(c,{orderId:'frozen_order',cashMinor:25000,coinMinor:0,shippingMinor:5000}));
+   const reward = { customerId: 'frozen_customer', orderId: 'frozen_order' };
+   assert.equal((await wallet.earnCoins(reward)).amountMinor, 200);
+   assert.equal((await wallet.earnCoins(reward)).applied, false);
    await pool.query(`UPDATE order_line_item SET unit_price=900 WHERE id='frozen_item';UPDATE "order" SET metadata='{}' WHERE id='frozen_order';
      INSERT INTO return_request(id,order_id,type,status) VALUES('frozen_return','frozen_order','return','received');
      INSERT INTO return_request_item(return_request_id,order_item_id,quantity) VALUES('frozen_return','frozen_item',1);`);
@@ -270,6 +273,26 @@ async function main(){
    assert.equal((await pool.query('SELECT state FROM payment_work WHERE id=$1',[job.id])).rows[0].state,'dead');
  });
  const policy=load('src/lib/wallet-policy.ts');
+ await test('buyer and customer affiliate earn independently on product value',async()=>{
+   assert.equal(policy.productCoins(528), 5.28);
+   assert.equal(policy.productCoins(528, policy.CUSTOMER_AFFILIATE_COIN_RATE), 10.56);
+   const affiliate = load('src/lib/customer-affiliate-coins.ts');
+   await order('shared_order','shared_buyer');
+   await pool.query(`UPDATE "order" SET metadata='{"customer_affiliate_attribution":{"refer_code":"SHARED","affiliate_customer_id":"sharer"}}' WHERE id='shared_order';
+     INSERT INTO customer_referrer(customer_id) VALUES('sharer');
+     INSERT INTO customer_referrer_referrals(refer_code,referred_customer_id) VALUES('SHARED','shared_buyer');
+     INSERT INTO order_line_item(id,unit_price,product_id) VALUES('shared_item',264,'product_a');
+     INSERT INTO order_item(id,item_id,order_id,quantity) VALUES('shared_line','shared_item','shared_order',2);
+     INSERT INTO order_summary(order_id,totals) VALUES('shared_order','{"current_order_total":578}');`);
+   assert.equal((await affiliate.logPendingCoinsForOrder('shared_order')).pending_total, 10.56);
+   assert.equal((await affiliate.logPendingCoinsForOrder('shared_order')).skipped, true);
+   assert.equal(await balance('sharer'), 0);
+   await wallet.earnCoins({customerId:'shared_buyer',orderId:'shared_order'});
+   await affiliate.creditPendingCoinsForOrder('shared_order');
+   await affiliate.creditPendingCoinsForOrder('shared_order');
+   assert.equal(await balance('shared_buyer'), 528);
+   assert.equal(await balance('sharer'), 1056);
+ });
  await test('delivery credit racing with delayed partial-return jobs has no excess referral credit',async()=>{
    await pool.query(`INSERT INTO customer_referrer_coins_log(id,affiliate_customer_id,referred_customer_id,refer_code,product_id,order_id,coins,status)
      VALUES('ref_late','referrer','vendor_customer','CODE','product_a','vendor_partial',20,'PENDING');
