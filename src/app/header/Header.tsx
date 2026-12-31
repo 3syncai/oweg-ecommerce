@@ -37,6 +37,8 @@ import { CategoryLink } from "@/components/modules/CategoryNavigation";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { useCartSummary } from "@/contexts/CartProvider";
+import { useCart } from "@/hooks/useCart";
+import { extractCartItems } from "@/lib/cart-helpers";
 import { useAuth } from "@/contexts/AuthProvider";
 import { toast } from "sonner";
 import AccountDropdown from "@/components/modules/AccountDropdown";
@@ -193,6 +195,7 @@ function DepartmentList({ children, maxHeight, onWheel }: {
 
 const Header: React.FC = () => {
   const { count: cartCount, refresh: refreshCart } = useCartSummary();
+  const cartQuery = useCart();
   const { customer, initializing } = useAuth();
   const [oweg10Visible, setOweg10Visible] = React.useState(false);
   const [cartPreviewOpen, setCartPreviewOpen] = React.useState(false);
@@ -517,7 +520,36 @@ const Header: React.FC = () => {
     return age < CART_PREVIEW_CACHE_TTL && countMatches;
   }, [cartCount]);
 
+  const previewItemsFromCart = React.useCallback((payload: unknown) => {
+    const rawItems = extractCartItems(payload as Record<string, unknown> | undefined);
+    return rawItems.map((item) => ({
+      id: String(item.id || item.variant_id || item.product_id || Math.random()),
+      title: String(item.title || (item.variant as { title?: string } | undefined)?.title || (item.product as { title?: string; name?: string } | undefined)?.title || (item.product as { name?: string } | undefined)?.name || "Product"),
+      qty: Number(item.quantity) || 1,
+      price:
+        Number(item.total) ||
+        Number(item.subtotal) ||
+        Number(item.unit_price) * (Number(item.quantity) || 1) ||
+        0,
+      image:
+        (typeof item.thumbnail === "string" && item.thumbnail) ||
+        (item.variant as { thumbnail?: string } | undefined)?.thumbnail ||
+        (item.product as { thumbnail?: string } | undefined)?.thumbnail ||
+        (Array.isArray((item.product as { images?: { url?: string }[] } | undefined)?.images)
+          ? (item.product as { images: { url?: string }[] }).images[0]?.url
+          : undefined),
+    }));
+  }, []);
+
   const fetchCartPreview = React.useCallback(async (forceRefresh = false) => {
+    if (!forceRefresh && cartQuery.data) {
+      const items = previewItemsFromCart(cartQuery.data);
+      setCartPreviewItems(items);
+      setCartPreviewError(null);
+      setCartPreviewLoading(false);
+      cartPreviewCache.current = { items, timestamp: Date.now(), cartCount };
+      return;
+    }
     // Check cache first if not forcing refresh
     if (!forceRefresh && isCartPreviewCacheValid() && cartPreviewCache.current) {
       setCartPreviewItems(cartPreviewCache.current.items);
@@ -615,7 +647,7 @@ const Header: React.FC = () => {
     } finally {
       setCartPreviewLoading(false);
     }
-  }, [cartCount, isCartPreviewCacheValid]);
+  }, [cartCount, cartQuery.data, isCartPreviewCacheValid, previewItemsFromCart]);
 
   const customerName = React.useMemo(() => {
     if (!customer) return "";
@@ -709,7 +741,7 @@ const Header: React.FC = () => {
       cartPreviewCache.current = null;
       // If preview is open, refresh it
       if (cartPreviewOpen) {
-        void fetchCartPreview(true);
+        void fetchCartPreview(false);
       }
     }
   }, [cartCount, cartPreviewOpen, fetchCartPreview]);
