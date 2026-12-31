@@ -87,8 +87,6 @@ test("changing checkout details releases the old stock hold before creating a re
 });
 
 test("leaving checkout during cancel cleanup does not send payment-failed twice", () => {
-  const start = checkoutSource.indexOf("onDismiss: async () => {");
-  const end = checkoutSource.indexOf("// Keep processing=true while Razorpay modal is open");
   const releaseStart = checkoutSource.indexOf("const releaseUnusedWarmupHold");
   const releaseEnd = checkoutSource.indexOf("useEffect(() => {", releaseStart);
   const releaseHelper = checkoutSource.slice(releaseStart, releaseEnd);
