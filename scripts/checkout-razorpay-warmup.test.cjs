@@ -59,3 +59,15 @@ test("leaving checkout releases an unused Razorpay warmup hold", () => {
   );
   assert.match(checkoutSource, /pagehide|beforeunload|unmount/);
 });
+
+test("production checkout APIs run in Mumbai next to Medusa and RDS", () => {
+  const vercelConfig = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8")
+  );
+  assert.deepEqual(
+    vercelConfig.regions,
+    ["bom1"],
+    "Storefront functions currently default to iad1 in the US, so every Medusa/RDS hop on Pay is transatlantic and Razorpay still waits 5-10s"
+  );
+});
+
