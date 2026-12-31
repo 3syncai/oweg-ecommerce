@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-11-23T13:03:54.335Z",
+  "ranAt": "2026-12-31T10:51:44.569Z",
   "scope": "isolated PostgreSQL schema; no real customer records or payouts changed",
   "results": [
     {
@@ -91,6 +91,10 @@
       "result": "PASS"
     },
     {
+      "name": "payment confirmation saves successful stock readiness without waiting for a worker and keeps shortages pending",
+      "result": "PASS"
+    },
+    {
       "name": "completed fulfillment and cancelled orders are not re-reserved on retry",
       "result": "PASS"
     },
@@ -116,6 +120,10 @@
     },
     {
       "name": "twelve process crashes exhaust retries visibly",
+      "result": "PASS"
+    },
+    {
+      "name": "buyer and customer affiliate earn independently on product value",
       "result": "PASS"
     },
     {

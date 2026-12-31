@@ -325,6 +325,10 @@ function CheckoutPageInner() {
   const draftWarmupRef = useRef<DraftWarmupEntry | null>(null);
   const draftWarmupInFlightRef = useRef<Promise<DraftOrderResponse | null> | null>(null);
   const draftWarmupStartedRef = useRef(false);
+  const dismissCleanupRef = useRef<Promise<void> | null>(null);
+  const unpaidWarmupOrderIdRef = useRef<string | null>(null);
+  const checkoutPaidRef = useRef(false);
+  const razorpayModalOpenRef = useRef(false);
   const checkoutSubmitInFlightRef = useRef(false);
   const checkoutFingerprintRef = useRef("");
   const createDraftOrderRef = useRef<(() => Promise<DraftOrderResponse>) | null>(null);
@@ -1412,8 +1416,13 @@ function CheckoutPageInner() {
       }
     }
 
+    const previousWarmupOrderId = unpaidWarmupOrderIdRef.current;
     draftWarmupRef.current = null;
     const draft = await createDraftOrder();
+    rememberUnpaidWarmupHold(draft.medusaOrderId);
+    if (previousWarmupOrderId && previousWarmupOrderId !== draft.medusaOrderId) {
+      releaseUnusedWarmupHold(previousWarmupOrderId);
+    }
     draftWarmupRef.current = {
       fingerprint,
       draft,
@@ -1429,7 +1438,6 @@ function CheckoutPageInner() {
     if (!customer?.id) return;
     if (!online || processing || addressReviewPending || affiliateValidating || promoValidating || totalsLoading || !isOweg10StatusReady || payableTotal <= 0) return;
     if (!isBuyNow && (loadingCart || cartLoadError)) return;
-    if (paymentMethod === "razorpay") return; // Reserve online stock only on explicit checkout.
     if (draftWarmupStartedRef.current) return;
     if (draftWarmupInFlightRef.current) return;
 
@@ -1469,7 +1477,11 @@ function CheckoutPageInner() {
       const warmPromise = create()
         .then((draft) => {
           const stillCurrent = checkoutFingerprintRef.current === fingerprint;
-          if (!stillCurrent) return null;
+          rememberUnpaidWarmupHold(draft.medusaOrderId);
+          if (!stillCurrent) {
+            releaseUnusedWarmupHold(draft.medusaOrderId);
+            return null;
+          }
           draftWarmupRef.current = {
             fingerprint,
             draft,
@@ -1544,6 +1556,62 @@ function CheckoutPageInner() {
     sellerSelectedFromQuery,
   ]);
 
+  const rememberUnpaidWarmupHold = (orderId: string) => {
+    unpaidWarmupOrderIdRef.current = orderId;
+    try {
+      sessionStorage.setItem("oweg_checkout_unpaid_hold", orderId);
+    } catch {
+      /* Session storage is optional. */
+    }
+  };
+
+  const clearUnpaidWarmupHold = () => {
+    unpaidWarmupOrderIdRef.current = null;
+    try {
+      sessionStorage.removeItem("oweg_checkout_unpaid_hold");
+    } catch {
+      /* Session storage is optional. */
+    }
+  };
+
+  const releaseUnusedWarmupHold = (orderId?: string | null) => {
+    let stored = "";
+    try {
+      stored = sessionStorage.getItem("oweg_checkout_unpaid_hold") || "";
+    } catch {
+      stored = "";
+    }
+    const id = (orderId || unpaidWarmupOrderIdRef.current || stored).trim();
+    if (!id || checkoutPaidRef.current) return;
+    if (!orderId || unpaidWarmupOrderIdRef.current === id || stored === id) {
+      clearUnpaidWarmupHold();
+    }
+    void fetch("/api/checkout/payment-failed", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ medusaOrderId: id }),
+      keepalive: true,
+    }).catch(() => undefined);
+  };
+
+  useEffect(() => {
+    try {
+      const staleHold = sessionStorage.getItem("oweg_checkout_unpaid_hold");
+      if (staleHold) releaseUnusedWarmupHold(staleHold);
+    } catch {
+      /* Session storage is optional. */
+    }
+    const releaseOnLeave = () => {
+      if (checkoutPaidRef.current || checkoutSubmitInFlightRef.current || razorpayModalOpenRef.current) return;
+      releaseUnusedWarmupHold();
+    };
+    window.addEventListener("pagehide", releaseOnLeave);
+    return () => {
+      window.removeEventListener("pagehide", releaseOnLeave);
+      releaseOnLeave();
+    };
+  }, []);
+
   const rememberCheckoutItem = (orderId: string) => {
     try {
       const item = isBuyNow ? localStorage.getItem("buy_now_item") : null;
@@ -1553,6 +1621,8 @@ function CheckoutPageInner() {
 
   const finalizeCodCheckout = async (draft: DraftOrderResponse) => {
     rememberCheckoutItem(draft.medusaOrderId);
+    checkoutPaidRef.current = true;
+    clearUnpaidWarmupHold();
     const confirmation = await fetch("/api/checkout/cod", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -1560,6 +1630,8 @@ function CheckoutPageInner() {
       keepalive: true,
     });
     if (!confirmation.ok) {
+      checkoutPaidRef.current = false;
+      rememberUnpaidWarmupHold(draft.medusaOrderId);
       const problem = await confirmation.json().catch(() => ({}));
       throw new Error(problem.error || "We could not confirm your order. Please try again.");
     }
@@ -1589,6 +1661,8 @@ function CheckoutPageInner() {
     currency: string
   ) => {
     rememberCheckoutItem(draft.medusaOrderId);
+    checkoutPaidRef.current = true;
+    clearUnpaidWarmupHold();
     setPaymentReceivedOverlay(true);
     setProcessing(true);
     // Hand off confirm payload to the success page so it can await the final
@@ -1676,6 +1750,7 @@ function CheckoutPageInner() {
 
     // Handler-only: omit callback_url so Razorpay does not show its 3s redirect screen.
     // HTTP callback route + webhooks remain as server-side backups.
+    razorpayModalOpenRef.current = true;
     await openRazorpayCheckout({
       key: createData.key,
       amountMinor,
@@ -1686,9 +1761,11 @@ function CheckoutPageInner() {
       prefill: { name, email, contact },
       notes: { medusaOrderId: draft.medusaOrderId },
       onSuccess: (response) => {
+        razorpayModalOpenRef.current = false;
         finalizeRazorpayCheckout(draft, response, amountMinor, createData.currency);
       },
       onFailure: async () => {
+        razorpayModalOpenRef.current = false;
         draftWarmupRef.current = null;
         draftWarmupInFlightRef.current = null;
         setPaymentReceivedOverlay(false);
@@ -1702,31 +1779,40 @@ function CheckoutPageInner() {
         router.push(`${RAZORPAY_FAILED}?orderId=${encodeURIComponent(draft.medusaOrderId)}`);
       },
       onDismiss: async () => {
+        razorpayModalOpenRef.current = false;
         draftWarmupRef.current = null;
         draftWarmupInFlightRef.current = null;
         setPaymentReceivedOverlay(false);
-        try {
-          const failRes = await fetch("/api/checkout/payment-failed", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ medusaOrderId: draft.medusaOrderId }),
-          });
-          const failData = (await failRes.json().catch(() => ({}))) as {
-            recovered?: boolean;
-            orderId?: string;
-          };
-          if (failData.recovered && failData.orderId) {
-            setProcessing(false);
-            router.push(
-              `${RAZORPAY_SUCCESS}?orderId=${encodeURIComponent(failData.orderId)}&confirming=1`
-            );
-            return;
-          }
-        } catch {
-          /* ignore */
-        }
-        await refundCoinsForOrder(draft.medusaOrderId);
+        // Unlock immediately. Cleanup talks to Razorpay and Medusa and can take
+        // several seconds; the Pay button must not keep spinning after cancel.
         setProcessing(false);
+        const cleanup = (async () => {
+          try {
+            const failRes = await fetch("/api/checkout/payment-failed", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ medusaOrderId: draft.medusaOrderId }),
+            });
+            const failData = (await failRes.json().catch(() => ({}))) as {
+              recovered?: boolean;
+              orderId?: string;
+            };
+            if (failData.recovered && failData.orderId) {
+              setProcessing(true);
+              router.push(
+                `${RAZORPAY_SUCCESS}?orderId=${encodeURIComponent(failData.orderId)}&confirming=1`
+              );
+              return;
+            }
+          } catch {
+            /* ignore */
+          }
+          await refundCoinsForOrder(draft.medusaOrderId);
+          clearUnpaidWarmupHold();
+        })();
+        dismissCleanupRef.current = cleanup;
+        await cleanup;
+        if (dismissCleanupRef.current === cleanup) dismissCleanupRef.current = null;
       },
     });
     // Keep processing=true while Razorpay modal is open so the form does not
@@ -1773,6 +1859,9 @@ function CheckoutPageInner() {
     // An explicit submit also consumes the single background preparation slot.
     draftWarmupStartedRef.current = true;
     setProcessing(true);
+    if (dismissCleanupRef.current) {
+      await dismissCleanupRef.current;
+    }
     try {
       if (isBuyNow && !buyNowItem) {
         throw new Error("Selected item unavailable. Please try again.");
