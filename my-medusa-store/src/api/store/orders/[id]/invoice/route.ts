@@ -1,6 +1,14 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { generateInvoice } from "../../../../../services/invoice-generator"
+import { VENDOR_MODULE } from "../../../../../modules/vendor"
+import VendorModuleService from "../../../../../modules/vendor/service"
+import {
+  invoiceSellerFromVendor,
+  resolveInvoiceVendorIds,
+} from "../../../../../lib/customer-invoice-seller"
+import { listCurrentOrderVendorIds } from "../../../../../lib/vendor-cancellation-scope"
+import { getSharedDbPool } from "../../../../../lib/db-pool"
 
 async function resolveCustomerGst(
   req: MedusaRequest,
@@ -138,7 +146,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       )
     ) as string[]
 
-    const productGstById = new Map<string, { gst_rate: unknown; tax_code: unknown }>()
+    const productGstById = new Map<
+      string,
+      { gst_rate: unknown; tax_code: unknown; vendor_id?: unknown }
+    >()
     if (productIds.length) {
       const { data: products } = await query.graph({
         entity: "product",
@@ -151,6 +162,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         productGstById.set(String(product.id), {
           gst_rate: pmeta.gst_rate,
           tax_code: pmeta.tax_code,
+          vendor_id: pmeta.vendor_id,
         })
       }
     }
@@ -164,6 +176,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       }
       if ((itemMeta.tax_code == null || itemMeta.tax_code === "") && productGst?.tax_code != null) {
         itemMeta.tax_code = productGst.tax_code
+      }
+      if ((itemMeta.vendor_id == null || itemMeta.vendor_id === "") && productGst?.vendor_id) {
+        itemMeta.vendor_id = productGst.vendor_id
       }
       return {
         ...item,
@@ -208,6 +223,22 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       // graph fields are enough for most invoices
     }
 
+    let vendorIds = resolveInvoiceVendorIds({ ...order, items: enrichedItems })
+    if (!vendorIds.length) {
+      try {
+        vendorIds = await listCurrentOrderVendorIds(orderId, getSharedDbPool())
+      } catch (error: any) {
+        console.warn("[Customer Invoice] vendor lookup failed:", error?.message)
+      }
+    }
+
+    let invoiceSeller: ReturnType<typeof invoiceSellerFromVendor> | undefined
+    if (vendorIds.length === 1) {
+      const vendorService: VendorModuleService = req.scope.resolve(VENDOR_MODULE)
+      const vendor = await vendorService.retrieveVendor(vendorIds[0])
+      invoiceSeller = invoiceSellerFromVendor(vendor)
+    }
+
     const invoiceOrder = {
       ...order,
       items: enrichedItems,
@@ -219,6 +250,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       invoice_number: `INV-${order.display_id || order.id}`,
       customer_gstin: customerGst.gstin,
       customer_business_name: customerGst.business_name,
+      ...(invoiceSeller ? { invoice_seller: invoiceSeller } : {}),
     }
 
     const pdf = await generateInvoice(invoiceOrder)

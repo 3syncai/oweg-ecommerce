@@ -35,6 +35,7 @@ import {
   resolveOrderLineItemsForCart,
   sanitizeTextInput,
 } from "@/lib/order-utils";
+import { SHOW_CUSTOMER_COURIER_DETAILS } from "@/lib/customer-tracking-privacy";
 import { cn } from "@/lib/utils";
 
 type OrderDetailContentProps = {
@@ -538,7 +539,9 @@ export default function OrderDetailContent({
             <h2 className="text-sm font-semibold text-slate-900">Delivery tracking</h2>
           </div>
           <p className="break-words text-sm text-slate-600">
-            {awb ? `Tracking reference: ${awb}` : "See the latest updates for this order."}
+            {SHOW_CUSTOMER_COURIER_DETAILS && awb
+              ? `Tracking reference: ${awb}`
+              : "See the latest updates for this order."}
           </p>
           {awb || cardActions?.showTrack ? (
             <Link

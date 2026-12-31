@@ -121,6 +121,7 @@ export async function reconcileUnrecordedCaptures(limit=5) {
      // Expire only idle/unpaid checkout holds; authorized or processing bank attempts retain theirs.
      if(payments.every(p=>p.status==='failed') && Date.now()-new Date(order.created_at).getTime()>45*60*1000) {
        const result=await markCheckoutPaymentFailed(order.id);
+       if(!result.ok) throw new Error("stock_release_failed");
        if(!result.recovered)await releaseCheckoutCoins(pool,order.id);
      }
      await pool.query(`UPDATE checkout_capture_watch SET last_checked_at=now(),last_error=NULL,
@@ -144,6 +145,6 @@ export async function reconcileUnrecordedCaptures(limit=5) {
  const idle=(await pool.query(`SELECT h.order_id FROM checkout_coin_reservation h JOIN "order" o ON o.id=h.order_id
    WHERE h.state='held' AND h.created_at<now()-interval '45 minutes'
      AND o.metadata->>'razorpay_order_id' IS NULL AND COALESCE(o.metadata->>'cod_status','')<>'confirmed' LIMIT 10`)).rows;
- for(const hold of idle){const result=await markCheckoutPaymentFailed(hold.order_id);if(!result.recovered)await releaseCheckoutCoins(pool,hold.order_id);}
+ for(const hold of idle){try{const result=await markCheckoutPaymentFailed(hold.order_id);if(!result.ok) throw new Error("stock_release_failed");if(!result.recovered)await releaseCheckoutCoins(pool,hold.order_id);}catch{failed++;}}
  return {checked:orders.length,recovered,failed};
 }

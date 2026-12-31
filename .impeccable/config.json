@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-24T12:34:49.682Z",
         "reason": "HTML email uses the same Arial stack as existing OWEG mailers so Gmail and Outlook render it reliably"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/components/orders/TrackOrderContent.tsx"
+        ],
+        "createdAt": "2026-12-31T14:25:27.095Z",
+        "reason": "Agent: pre-existing Track Order live-status left accent; this edit only restores hidden courier tracking markup"
       }
     ]
   }

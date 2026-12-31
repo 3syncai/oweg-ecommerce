@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatShipmentEventDate, sortShipmentEvents, type CustomerShipment } from "@/lib/order-shipment-tracking";
+import { SHOW_CUSTOMER_COURIER_DETAILS } from "@/lib/customer-tracking-privacy";
 
 const PREVIEW_COUNT = 2;
 
@@ -12,10 +13,12 @@ function ShipmentUpdateList({ shipment, showId }: { shipment: CustomerShipment; 
   const hidden = events.length - PREVIEW_COUNT;
 
   return (
-    <section aria-label={`Updates for ${shipment.courier || "shipment"}`} className="min-w-0">
+    <section aria-label={SHOW_CUSTOMER_COURIER_DETAILS ? `Updates for ${shipment.courier || "shipment"}` : "Shipment updates"} className="min-w-0">
       <div className="mb-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-xs font-semibold text-slate-800">{shipment.courier || "Delivery partner"}</span>
-        {showId ? <span className="break-all text-[11px] text-slate-500">{shipment.awb}</span> : null}
+        <span className="text-xs font-semibold text-slate-800">
+          {SHOW_CUSTOMER_COURIER_DETAILS ? (shipment.courier || "Delivery partner") : "Delivery updates"}
+        </span>
+        {SHOW_CUSTOMER_COURIER_DETAILS && showId ? <span className="break-all text-[11px] text-slate-500">{shipment.awb}</span> : null}
       </div>
       {events.length ? (
         <>
