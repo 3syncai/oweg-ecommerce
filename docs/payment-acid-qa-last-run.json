@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-10-17T12:40:45.829Z",
+  "ranAt": "2026-12-31T10:51:23.668Z",
   "scope": "isolated PostgreSQL schema; no application records modified",
   "baselineEvidence": {
     "paymentInsertFailureLeftCollections": 1,
@@ -30,6 +30,10 @@
     },
     {
       "name": "12 concurrent callbacks create exactly one capture and accounting entry",
+      "result": "PASS"
+    },
+    {
+      "name": "verified online capture and stock confirmation agree in both callback orders",
       "result": "PASS"
     },
     {

@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-10-17T12:40:49.011Z",
+  "ranAt": "2026-12-31T10:51:48.055Z",
   "scope": "request-scoped call budget and safety; isolated adapters; deployed latency requires redeployment",
   "results": [
     {
@@ -32,6 +32,14 @@
     },
     {
       "name": "trusted metadata avoids redundant order query and reuses bounded capture connection pool",
+      "result": "PASS"
+    },
+    {
+      "name": "readiness reuses the capture pool and releases each transaction client",
+      "result": "PASS"
+    },
+    {
+      "name": "snapshot reads overlap and preserve draft identity plus order metadata",
       "result": "PASS"
     },
     {
