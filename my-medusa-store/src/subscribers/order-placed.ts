@@ -15,6 +15,9 @@ import { withVendorOrderAssignmentLock } from "../lib/vendor-order-assignment-lo
 import { isVendorVisibleOrder } from "../lib/vendor-order-visibility"
 import { normalizeOrderPublicSkus } from "../lib/order-public-sku"
 import { notifyVendorsOfNewOrder } from "../lib/notify-vendors-of-new-order"
+import { VENDOR_MODULE } from "../modules/vendor"
+import VendorModuleService from "../modules/vendor/service"
+import { invoiceSellerFromVendor } from "../lib/customer-invoice-seller"
 
 export default async function orderPlacedSubscriber({
   event: { data },
@@ -120,7 +123,17 @@ export default async function orderPlacedSubscriber({
   // 3. Generate Invoice
   let invoicePdfBuffer: Buffer | null = null
   try {
-    invoicePdfBuffer = await generateInvoice(order)
+    let invoiceOrder: any = order
+    const vendorIds = await listCurrentOrderVendorIds(orderId, getSharedDbPool())
+    if (vendorIds.length === 1) {
+      const vendorService: VendorModuleService = container.resolve(VENDOR_MODULE)
+      const vendor = await vendorService.retrieveVendor(vendorIds[0])
+      invoiceOrder = {
+        ...order,
+        invoice_seller: invoiceSellerFromVendor(vendor),
+      }
+    }
+    invoicePdfBuffer = await generateInvoice(invoiceOrder)
   } catch (err) {
     console.error("Failed to generate invoice PDF:", err)
   }

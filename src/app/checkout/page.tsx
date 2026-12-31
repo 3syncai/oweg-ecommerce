@@ -1613,6 +1613,7 @@ function CheckoutPageInner() {
           keepalive: true,
         });
         const failData = (await failRes.json().catch(() => ({}))) as {
+          ok?: boolean;
           recovered?: boolean;
           orderId?: string;
         };
@@ -1625,7 +1626,7 @@ function CheckoutPageInner() {
           );
           return true;
         }
-        if (!failRes.ok) return false;
+        if (!failRes.ok || failData.ok === false) return false;
         if (!orderId || unpaidWarmupOrderIdRef.current === id || stored === id) {
           clearUnpaidWarmupHold();
         }

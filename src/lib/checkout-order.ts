@@ -362,11 +362,12 @@ export async function markCheckoutPaymentFailed(
   }
 
   // Free any Medusa stock holds — failed pay must not keep inventory reserved.
-  await releaseOrderInventoryReservations(orderId).catch((err) => {
-    console.warn("markCheckoutPaymentFailed: releaseOrderInventoryReservations failed", orderId, err);
-  });
-
-
+  // releaseOrderInventoryReservations returns success:false instead of throwing.
+  const released = await releaseOrderInventoryReservations(orderId);
+  if (!released.success) {
+    console.warn("markCheckoutPaymentFailed: releaseOrderInventoryReservations failed", orderId, released.error);
+    return { ok: false, tombstoned: true, orderId };
+  }
 
   // Keep the draft row as a tombstone so late webhook/confirm can still convert.
   // Do NOT call deleteDraftOrder — that created paid orphans after dismiss races.

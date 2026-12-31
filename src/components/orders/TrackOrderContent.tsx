@@ -17,6 +17,7 @@ import {
   getGoogleMapsUrl,
   getOrderDisplayLabel,
 } from "@/lib/order-utils";
+import { SHOW_CUSTOMER_COURIER_DETAILS } from "@/lib/customer-tracking-privacy";
 
 type TrackOrderContentProps = {
   orderId: string;
@@ -122,17 +123,25 @@ export default function TrackOrderContent({ orderId, orderNumber }: TrackOrderCo
             <p className="mb-4 text-sm font-semibold text-slate-900">Delivery Details</p>
 
             <div className="space-y-4">
-              {shipments.length ? shipments.map((shipment) => (
-                <div key={shipment.key} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3">
-                  <p className="text-xs text-slate-500">{shipment.courier ? `${shipment.courier} · Tracking ID` : "Tracking ID"}</p>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <p className="min-w-0 break-all text-xs font-medium text-slate-800">{shipment.awb}</p>
-                    <OrderCopyButton value={shipment.awb} label="Copy" />
+              {SHOW_CUSTOMER_COURIER_DETAILS ? (
+                shipments.length ? shipments.map((shipment) => (
+                  <div key={shipment.key} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3">
+                    <p className="text-xs text-slate-500">{shipment.courier ? `${shipment.courier} · Tracking ID` : "Tracking ID"}</p>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <p className="min-w-0 break-all text-xs font-medium text-slate-800">{shipment.awb}</p>
+                      <OrderCopyButton value={shipment.awb} label="Copy" />
+                    </div>
+                    {shipment.trackingUrl ? <a href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#326b29] hover:underline">Track on courier website <span aria-hidden>↗</span></a> : null}
                   </div>
-                  {shipment.trackingUrl ? <a href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#326b29] hover:underline">Track on courier website <span aria-hidden>↗</span></a> : null}
-                </div>
-              )) : (
-                <p className="text-sm text-slate-500">Tracking ID will appear once your order ships.</p>
+                )) : (
+                  <p className="text-sm text-slate-500">Tracking ID will appear once your order ships.</p>
+                )
+              ) : (
+                <p className="text-sm text-slate-500">
+                  {shipments.length
+                    ? "Delivery updates are shown in Order updates."
+                    : "Tracking will appear once your order ships."}
+                </p>
               )}
 
               <p className="text-xs text-slate-500">

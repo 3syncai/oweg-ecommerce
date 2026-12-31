@@ -24,6 +24,18 @@ export async function POST(req: Request) {
     if (accessError) return accessError;
 
     const result = await markCheckoutPaymentFailed(orderId);
+    if (!result.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "stock_release_failed",
+          tombstoned: result.tombstoned || false,
+          recovered: false,
+          orderId: result.orderId || orderId,
+        },
+        { status: 503 }
+      );
+    }
 
     // Do not refund coins if we recovered a real capture.
     if (!result.recovered) {
