@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-31T10:51:47.433Z",
+  "ranAt": "2026-12-31T11:32:45.248Z",
   "scope": "isolated PostgreSQL queue + simulated idempotent receiver; production receiver contract remains unverified",
   "results": [
     {

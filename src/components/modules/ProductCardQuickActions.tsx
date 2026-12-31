@@ -135,11 +135,7 @@ export function ProductCardQuickActions({
             <QtyMinusIcon className="h-6 w-6" />
           </button>
           <span className="min-w-[28px] px-1 text-center text-sm font-bold text-[#1F2A33] tabular-nums">
-            {isBusy ? (
-              <Loader2 className="mx-auto h-3.5 w-3.5 animate-spin text-[#1F2A33]" aria-hidden />
-            ) : (
-              quantity
-            )}
+            {quantity}
           </span>
           <button
             type="button"

@@ -79,6 +79,21 @@ async function main(){
     r=await add.POST(new NextRequest('http://localhost/api/medusa/cart/line-items',{method:'POST',body:JSON.stringify({variant_id:'variant_a',quantity:1,seller_selected:true})}));
     const added=await r.json();assert.equal(r.status,200);assert.equal(added.cart.items[0].unit_price,149);assert.equal(added.guestCartId,'cart_qa');assert.match(r.headers.get('set-cookie'),/cart_id=cart_qa/);
     console.log('PASS: pinned seller/variant, sale price and persisted identity survive add');
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    let offersDone = false;
+    let cartReadDone = false;
+    cartTest.upstream=async config=>{
+      cartTest.upstreamCalls.push(config);
+      if(config.url.includes('/catalog-offers')){await delay(120);offersDone=true;return {status:200,data:{offers:[{variant_id:'variant_a',price:199,available:3}]}};}
+      if(config.method==='get'){await delay(120);cartReadDone=true;return {status:200,data:{cart:{id:'cart_qa',items:[]}}};}
+      assert.equal(offersDone && cartReadDone, true);
+      return {status:200,data:{cart:{id:'cart_qa',items:[{id:'line_a',variant_id:'variant_a',quantity:1,unit_price:199}]}}};
+    };
+    const started=Date.now();
+    r=await add.POST(new NextRequest('http://localhost/api/medusa/cart/line-items',{method:'POST',body:JSON.stringify({variant_id:'variant_a',quantity:1,seller_selected:true})}));
+    assert.equal(r.status,200);
+    assert.ok(Date.now()-started < 220, 'add-to-cart must check seller stock and the current cart together, not one after the other');
+    console.log('PASS: add-to-cart overlaps seller-stock and cart reads');
   }finally{global.fetch=originalFetch;delete global.cartTest;}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

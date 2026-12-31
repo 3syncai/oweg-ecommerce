@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-31T10:51:23.668Z",
+  "ranAt": "2026-12-31T11:32:23.021Z",
   "scope": "isolated PostgreSQL schema; no application records modified",
   "baselineEvidence": {
     "paymentInsertFailureLeftCollections": 1,

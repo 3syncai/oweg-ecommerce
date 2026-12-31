@@ -8,13 +8,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthProvider";
 import { getCartQueryKey, writeCartQueryCache } from "@/hooks/useCart";
+import { applyOptimisticCartAdd } from "@/lib/cart-optimistic";
 import { queueCartWrite, writeCart } from "@/lib/cart-client";
+import type { CartApiPayload } from "@/lib/cart-helpers";
 import { clearStaleBuyNowSnapshot } from "@/lib/checkout-redirects";
 import { warmRazorpayCheckout } from "@/lib/razorpay-warmup";
 import { notifyCartAddError, notifyCartAddSuccess, notifyCartUnavailable, notifyQuantityUpdated, notifyRemoveItem } from "@/lib/notifications";
 
 export const CART_MUTATION_KEY = ["cart-mutation"] as const;
-type AddToCartParams = { variant_id: string; quantity?: number; seller_selected?: boolean; delivery_pincode?: string; expected_flash_price?: number; animationSource?: CartFlight };
+type AddToCartParams = { variant_id: string; quantity?: number; seller_selected?: boolean; delivery_pincode?: string; expected_flash_price?: number; animationSource?: CartFlight; title?: string; unit_price?: number; thumbnail?: string };
 type UpdateLineItemParams = { lineId: string; quantity: number; label?: string };
 type RemoveLineItemParams = { lineId: string; label?: string };
 
@@ -50,10 +52,23 @@ function useCartWriter() {
 const pendingAdds = new Map<string, Promise<Awaited<ReturnType<typeof writeCart>>>>();
 export function useAddToCart() {
   const write = useCartWriter();
+  const queryClient = useQueryClient();
   const { customer } = useAuth();
   return useMutation({
     mutationKey: CART_MUTATION_KEY,
     retry: false,
+    onMutate: async (params: AddToCartParams) => {
+      const queryKey = getCartQueryKey(customer?.id);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const previous = queryClient.getQueryData<CartApiPayload>(queryKey);
+      writeCartQueryCache(queryClient, customer?.id, applyOptimisticCartAdd(previous, params));
+      return { previous, queryKey };
+    },
+    onError: (_error, _params, context) => {
+      if (!context) return;
+      if (context.previous === undefined) queryClient.removeQueries({ queryKey: context.queryKey, exact: true });
+      else queryClient.setQueryData(context.queryKey, context.previous);
+    },
     mutationFn: ({ variant_id, quantity = 1, seller_selected, expected_flash_price, delivery_pincode, animationSource }: AddToCartParams) => {
       const key = JSON.stringify([customer?.id ?? "guest", variant_id, quantity, seller_selected, expected_flash_price, delivery_pincode]);
       const existing = pendingAdds.get(key);
@@ -81,7 +96,7 @@ export function useAddToCartWithNotification(productName?: string) {
   const addToCartWithNotification = async (variant_id: string, animationSource?: CartFlight, expectedFlashPrice?: number) => {
     if (!variant_id) { notifyCartUnavailable(); return; }
     try {
-      const result = await addToCart.mutateAsync({ variant_id, quantity: 1, seller_selected: expectedFlashPrice !== undefined || undefined, expected_flash_price: expectedFlashPrice, delivery_pincode: expectedFlashPrice ? pincode : undefined, animationSource });
+      const result = await addToCart.mutateAsync({ variant_id, quantity: 1, seller_selected: expectedFlashPrice !== undefined || undefined, expected_flash_price: expectedFlashPrice, delivery_pincode: expectedFlashPrice ? pincode : undefined, animationSource, title: productName });
       // View cart is offered only after the cart identity/items have been saved.
       notifyCartAddSuccess(productName || "Product", 1, () => router.push("/cart"));
       return result;

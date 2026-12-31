@@ -137,8 +137,13 @@ export async function POST(req: NextRequest) {
       offerQuery.set("pincode", String(body.delivery_pincode ?? ""))
     }
     const offersPath = `/store/catalog-offers?${offerQuery}`
-    const flashPrices = sellerPinned ? null : getFlashSaleData()
-    let offersRes = await backend(offersPath)
+    const flashPrices = sellerPinned ? Promise.resolve(null) : getFlashSaleData()
+    const cartIdPromise = getExistingCartId(req)
+    const existingCartPromise = cartIdPromise.then((id) =>
+      id ? backend(`/store/carts/${encodeURIComponent(id)}`) : null
+    )
+    const offersPromise = backend(offersPath)
+    let offersRes = await offersPromise
     // Preserve the fallback to the requested seller if automatic selection fails.
     const canSelectSeller = !sellerPinned && offersRes.ok
     if (!sellerPinned && !offersRes.ok) offersRes = await backend(offersPath)
@@ -158,11 +163,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "This deal has changed. Open the product to review current seller prices." }, { status: 409 })
     }
     const itemBody = { variant_id: selectedVariantId, quantity, ...(sellerPinned ? { metadata: { seller_selected: true } } : {}) }
-    let cartId = await getExistingCartId(req)
+    let cartId = await cartIdPromise
     let existingQuantity = 0
     if (cartId) {
-      const existingCartRes = await backend(`/store/carts/${encodeURIComponent(cartId)}`)
-      if (existingCartRes.ok) {
+      const existingCartRes = await existingCartPromise
+      if (existingCartRes?.ok) {
         const existingCart = await existingCartRes.json() as { cart?: { items?: Array<{ variant_id?: string; quantity?: number }> } }
         existingQuantity = existingCart.cart?.items
           ?.filter(item => item.variant_id === selectedVariantId)
@@ -170,7 +175,7 @@ export async function POST(req: NextRequest) {
         if (existingQuantity + quantity > MAX_QUANTITY_PER_ITEM) {
           return NextResponse.json({ error: `Maximum ${MAX_QUANTITY_PER_ITEM} units per item` }, { status: 400 })
         }
-      } else if (existingCartRes.status !== 404 && existingCartRes.status !== 410) {
+      } else if (existingCartRes && existingCartRes.status !== 404 && existingCartRes.status !== 410) {
         return NextResponse.json({ error: "Unable to verify your current cart. Please try again." }, { status: 503 })
       }
     }

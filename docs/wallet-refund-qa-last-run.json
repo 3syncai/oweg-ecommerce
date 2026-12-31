@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-31T10:51:46.509Z",
+  "ranAt": "2026-12-31T11:32:44.240Z",
   "scope": "isolated PostgreSQL; reservation and original under-debit regression covered by verify-payment-reliability",
   "results": [
     {
