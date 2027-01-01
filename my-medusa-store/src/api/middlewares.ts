@@ -255,6 +255,11 @@ export default defineMiddlewares({
     { matcher: "/store/customers/password-token", method: ["POST"], middlewares: [throttle("pwd-token", 5)] },
     { matcher: "/store/customers/reset-password", method: ["POST"], middlewares: [throttle("pwd-reset", 10)] },
     { matcher: "/store/customers/change-password", method: ["POST"], middlewares: [throttle("pwd-change", 10)] },
+    {
+      matcher: "/store/customers/delete-account",
+      method: ["POST"],
+      middlewares: [authenticate("customer", ["session", "bearer"]), throttle("account-delete", 5)],
+    },
     { matcher: "/vendors/validate", method: ["POST"], middlewares: [throttle("vendor-validate", 15)] },
     { matcher: "/store/vendors/signup", method: ["POST"], middlewares: [throttle("vendor-signup", 5)] },
     { matcher: "/store/affiliate/register", method: ["POST"], middlewares: [throttle("affiliate-register", 5)] },
