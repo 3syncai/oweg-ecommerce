@@ -235,6 +235,11 @@ export default defineMiddlewares({
       middlewares: [httpMetricsMiddleware],
     },
     {
+      matcher: "/store/customers/delete-account",
+      method: ["POST"],
+      middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
       matcher: "/store/push-inbox",
       method: ["GET"],
       middlewares: [authenticate("customer", ["session", "bearer"])],

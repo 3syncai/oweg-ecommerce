@@ -25,6 +25,7 @@ const STATIC_ROUTES: Array<{
   { path: "/faq", changeFrequency: "monthly", priority: 0.5 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
   { path: "/privacy-policy", changeFrequency: "yearly", priority: 0.3 },
+  { path: "/delete-account", changeFrequency: "yearly", priority: 0.2 },
   { path: "/shipping-policy", changeFrequency: "yearly", priority: 0.3 },
   { path: "/returns-policy", changeFrequency: "yearly", priority: 0.3 },
   { path: "/coupon-policy", changeFrequency: "yearly", priority: 0.3 },
